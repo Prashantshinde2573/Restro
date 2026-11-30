@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
-import { IconArrow, IconBill, IconForecast, IconGuests, IconKitchen, IconPoster, IconPulse, IconShield, IconSplit, IconStock, IconTable, IconVoice } from "./icons";
+import { IconArrow, IconForecast, IconPoster, IconPulse, IconShield, IconSplit, IconTable, IconVoice } from "./icons";
 import { PulseNote } from "./mockups";
 import { SectionHead } from "./head";
 import { Swipe } from "./swipe";
@@ -414,40 +414,40 @@ function Wave() {
 }
 
 
-/* ---------------- Why Restropi: real problems at Indian restaurants and cafés ---------------- */
-const problems: { pain: string; who: string; fix: string; icon: ComponentType<{ size?: number }> }[] = [
-  { pain: "Rush hour, and the waiter's KOT slip went missing.", who: "Every busy Sunday", fix: "Orders reach the kitchen on a phone or tablet the moment they're taken. Nothing to lose, nothing to read wrong.", icon: IconKitchen },
-  { pain: "Cash in the drawer never matches the bills.", who: "Every night at closing", fix: "Each bill is closed as UPI, cash, card or a mix. The day-end report shows exactly what should be in the drawer.", icon: IconBill },
-  { pain: "Table 6 wants to split the bill five ways.", who: "Every group dinner", fix: "Each guest scans the table QR and pays their own share by UPI. No calculator at the counter.", icon: IconSplit },
-  { pain: "Paneer finished at 8 pm on a Saturday.", who: "Again", fix: "Log stock in, used and wasted in seconds. The buy list and tomorrow's prep list show what to order before it runs out.", icon: IconStock },
-  { pain: "Guests come once and never return.", who: "Most new guests", fix: "A guest book from their phone numbers, coupons and WhatsApp offers bring them back.", icon: IconGuests },
-  { pain: "You find out about leaks a month later.", who: "When the accounts are done", fix: "Voids, discounts and refunds are logged with the staff name, and you see the numbers every day.", icon: IconShield },
+/* ---------------- Why Restropi: four reasons, photo cards with a soft blur under the words ---------------- */
+// Photos live in public/site/why/ (free Unsplash photos). Until a photo is there the card shows its colour.
+const reasons: { title: string; line: string; photo: string; tone: string; span: string }[] = [
+  { title: "Straight to the kitchen", line: "No lost KOT slips, even on a packed Sunday.", photo: "/site/why/kitchen.jpg", tone: "#3a2a1f", span: "lg:col-start-1 lg:row-start-1 lg:row-span-2" },
+  { title: "Every rupee counted", line: "UPI, cash or card. The drawer matches at closing.", photo: "/site/why/payment.jpg", tone: "#24392f", span: "lg:col-start-2 lg:row-start-1" },
+  { title: "Guests come back", line: "Coupons, WhatsApp offers and festival posters.", photo: "/site/why/guests.jpg", tone: "#3b2e24", span: "lg:col-start-2 lg:row-start-2" },
+  { title: "Your team, your language", line: "Marathi, Hindi or English, on any phone.", photo: "/site/why/team.jpg", tone: "#23312b", span: "lg:col-start-3 lg:row-start-1 lg:row-span-2" },
 ];
 
 export function WhyRestropi() {
   return (
     <section id="why" className="scroll-mt-20 bg-canvas py-14 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
-        <SectionHead eyebrow="Why Restropi" title="Sound *familiar?*" sub="Real problems we hear from restaurant and café owners every week, and how Restropi fixes each one." />
-        <Swipe className="mt-8 lg:mt-12" grid="md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-3 lg:gap-4" from="md" item="w-[84%] sm:w-[60%]">
-          {problems.map(({ pain, who, fix, icon: I }) => (
-            <article key={pain} className="flex h-full flex-col rounded-[22px] bg-white p-5 ring-1 ring-black/[.05] lg:rounded-[26px] lg:p-6">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-rose/10 text-rose"><I size={20} /></span>
-                <div>
-                  <p className="text-[16.5px] font-semibold leading-snug tracking-[-0.01em] lg:text-[18px]">&ldquo;{pain}&rdquo;</p>
-                  <p className="mt-0.5 text-[12.5px] text-ink/65">{who}</p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-1 gap-3 border-t border-dashed border-ink/10 pt-4">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-jade text-white">
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                </span>
-                <p className="text-[14.5px] leading-relaxed text-ink/70">{fix}</p>
+        <SectionHead eyebrow="Why Restropi" title="Why owners *choose Restropi*" sub="Less running around. More guests coming back." />
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-12 lg:h-[640px] lg:grid-cols-3 lg:grid-rows-2 lg:gap-4">
+          {reasons.map((r) => (
+            <article
+              key={r.title}
+              className={clsx("relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[22px] bg-cover bg-center lg:min-h-0 lg:rounded-[26px]", r.span)}
+              style={{ backgroundColor: r.tone, backgroundImage: `url(${r.photo})` }}
+            >
+              {/* the photo blurs and darkens softly towards the bottom, where the words sit */}
+              <div
+                aria-hidden
+                className="absolute inset-x-0 bottom-0 -z-10 h-[62%] bg-gradient-to-t from-black/60 via-black/30 to-transparent backdrop-blur-[10px]"
+                style={{ maskImage: "linear-gradient(to top, black 45%, transparent)", WebkitMaskImage: "linear-gradient(to top, black 45%, transparent)" }}
+              />
+              <div className="p-6 lg:p-7">
+                <h3 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white lg:text-[28px]">{r.title}</h3>
+                <p className="mt-2 max-w-[34ch] text-[15.5px] leading-snug text-white/85 lg:text-[16.5px]">{r.line}</p>
               </div>
             </article>
           ))}
-        </Swipe>
+        </div>
       </div>
     </section>
   );
