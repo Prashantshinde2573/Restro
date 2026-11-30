@@ -1342,5 +1342,18 @@ export interface AdminPosters {
   occasions: AdminOccasion[];
   restaurants: AdminPosterRestaurant[];
 }
+/** Super admin: put design images straight into storage (signed upload links from our server), so
+ *  big images never go through the server. Gives back each stored path, in order. */
+export async function adminUploadPosterImages(occasionId: string, blobs: Blob[]): Promise<string[]> {
+  const { uploads } = await postersCall<{ uploads: { path: string; token: string }[] }>("/api/admin/posters", { action: "uploadUrls", occasionId, count: blobs.length });
+  const out: string[] = [];
+  for (let i = 0; i < blobs.length; i++) {
+    const u = uploads[i];
+    const { error } = await sb().storage.from("posters").uploadToSignedUrl(u.path, u.token, blobs[i], { contentType: "image/jpeg", cacheControl: "31536000" });
+    if (error) throw new Error(`The image didn't upload: ${error.message}`);
+    out.push(u.path);
+  }
+  return out;
+}
 /** Super admin: festival posters (Admin → Festival posters). */
 export const adminPosters = <T = { ok: true }>(action: string, body: Record<string, unknown> = {}) => postersCall<T>("/api/admin/posters", { action, ...body });

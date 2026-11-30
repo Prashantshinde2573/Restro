@@ -7,7 +7,7 @@ import { Check, ImagePlus, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-rea
 import { useEffect, useMemo, useState } from "react";
 import { Button, Field, Pill, Segmented, Sheet, inputCls } from "./ui";
 import { useToast } from "./toast";
-import { adminPosters, type AdminOccasion, type AdminPosterRestaurant, type AdminPosters } from "@/lib/cloud";
+import { adminPosters, adminUploadPosterImages, type AdminOccasion, type AdminPosterRestaurant, type AdminPosters } from "@/lib/cloud";
 import { SHOW_BEFORE_DAYS, addDays, clearsOn, todayIN, type PosterPhase } from "@/lib/posters";
 import { designForUpload, drawPoster, toB64 } from "@/lib/poster-canvas";
 import { fitLogo } from "@/lib/fit-logo";
@@ -272,61 +272,97 @@ function OccasionSheet({ o, data, onClose, onSaved, onDeleted }: { o: AdminOccas
 
 function Designs({ o, onChanged }: { o: AdminOccasion; onChanged: () => void }) {
   const toast = useToast();
-  const [post, setPost] = useState<File | null>(null);
-  const [status, setStatus] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const add = async () => {
-    if (!post) return;
-    setBusy(true);
+  const [job, setJob] = useState<{ done: number; total: number } | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const room = 12 - o.designs.length;
+
+  /** Each picked image becomes one design; it is uploaded and saved right away, one after another. */
+  const addMany = async (list: FileList | null) => {
+    const files = Array.from(list ?? []).slice(0, Math.max(0, room));
+    if (!files.length) return;
+    if ((list?.length ?? 0) > files.length) toast(`Up to 12 designs: ${files.length} added`);
+    setFailed([]);
+    setJob({ done: 0, total: files.length });
+    const bad: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const { blob } = await designForUpload(files[i]);
+        const [path] = await adminUploadPosterImages(o.id, [blob]);
+        await adminPosters("addDesign", { occasionId: o.id, path });
+      } catch (e) {
+        bad.push(`${files[i].name}: ${(e as Error).message}`);
+      }
+      setJob({ done: i + 1, total: files.length });
+      onChanged(); // show each one as soon as it is saved
+    }
+    setJob(null);
+    setFailed(bad);
+    toast(bad.length ? `${files.length - bad.length} added · ${bad.length} failed` : files.length === 1 ? "Design added" : `${files.length} designs added`);
+  };
+  /** The 9:16 size of a design (for WhatsApp status). */
+  const addStatus = async (designId: string, file: File | null) => {
+    if (!file) return;
+    setJob({ done: 0, total: 1 });
     try {
-      const p = await designForUpload(post);
-      const s = status ? await designForUpload(status) : null;
-      await adminPosters("addDesign", { occasionId: o.id, post: p.b64, status: s?.b64 });
-      setPost(null);
-      setStatus(null);
-      toast("Design added");
+      const { blob } = await designForUpload(file);
+      const [path] = await adminUploadPosterImages(o.id, [blob]);
+      await adminPosters("addDesign", { occasionId: o.id, path, designId });
+      toast("Status size added");
       onChanged();
     } catch (e) {
       toast((e as Error).message);
     } finally {
-      setBusy(false);
+      setJob(null);
     }
   };
-  const remove = async (id: string) => {
+  const remove = async (id: string, what: "design" | "status") => {
     try {
-      await adminPosters("removeDesign", { id });
+      await adminPosters(what === "design" ? "removeDesign" : "removeStatus", { id });
       onChanged();
     } catch (e) {
       toast((e as Error).message);
     }
   };
-  const pick = (label: string, file: File | null, set: (f: File | null) => void) => (
-    <label className={clsx("flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 truncate rounded-ctl px-3 text-[14px] font-semibold", file ? "bg-jade-soft text-jade-deep" : "bg-surface")}>
-      <ImagePlus size={16} /> <span className="truncate">{file ? file.name : label}</span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => set(e.target.files?.[0] ?? null)} />
-    </label>
-  );
   return (
     <div className="mt-6">
-      <h3 className="text-[15px] font-semibold">Designs</h3>
+      <h3 className="text-[15px] font-semibold">Designs <span className="font-normal text-muted">· {o.designs.length}/12</span></h3>
       <p className="mt-0.5 text-[12.5px] text-muted">Keep the bottom 30% plain: offer ribbon, then name, logo, phone, address.</p>
       {o.designs.length > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {o.designs.map((d) => (
-            <div key={d.id} className="relative overflow-hidden rounded-ctl bg-sunken">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {d.post && <img src={d.post} alt={`Design ${d.no}`} className="aspect-square w-full object-cover" />}
-              <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-1.5 text-[11.5px] font-bold text-white">#{d.no}{d.status ? " · +status" : ""}</span>
-              <button onClick={() => remove(d.id)} aria-label="Remove design" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white"><Trash2 size={13} /></button>
+            <div key={d.id} className="overflow-hidden rounded-ctl bg-surface">
+              <div className="relative bg-sunken">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {d.post && <img src={d.post} alt={`Design ${d.no}`} className="aspect-square w-full object-cover" />}
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-1.5 text-[11.5px] font-bold text-white">#{d.no}</span>
+                <button onClick={() => remove(d.id, "design")} aria-label="Remove design" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white"><Trash2 size={13} /></button>
+              </div>
+              {d.status ? (
+                <button onClick={() => remove(d.id, "status")} className="flex h-8 w-full items-center justify-center gap-1 text-[12px] font-semibold text-jade-deep" title="Remove the status size">
+                  <Check size={12} /> 9:16 <Trash2 size={11} className="text-muted" />
+                </button>
+              ) : (
+                <label className={clsx("flex h-8 cursor-pointer items-center justify-center gap-1 text-[12px] font-semibold text-muted", job && "pointer-events-none opacity-50")}>
+                  <Plus size={12} /> 9:16 status
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void addStatus(d.id, e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                </label>
+              )}
             </div>
           ))}
         </div>
       )}
-      <div className="mt-3 flex gap-2">
-        {pick("Post 1:1", post, setPost)}
-        {pick("Status 9:16 (optional)", status, setStatus)}
-      </div>
-      <Button className="mt-2 w-full" variant="tinted" onClick={add} disabled={!post || busy}>{busy ? "Uploading…" : "Add design"}</Button>
+      {room > 0 && (
+        <label className={clsx("mt-3 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-ctl bg-jade-soft text-[15px] font-semibold text-jade-deep", job && "pointer-events-none opacity-70")}>
+          {job ? <RefreshCw size={16} className="animate-spin" /> : <ImagePlus size={17} />}
+          {job ? `Uploading ${Math.min(job.done + 1, job.total)} of ${job.total}…` : "Add images (pick many)"}
+          <input type="file" accept="image/*" multiple className="sr-only" disabled={!!job} onChange={(e) => { void addMany(e.target.files); e.target.value = ""; }} />
+        </label>
+      )}
+      {failed.length > 0 && (
+        <div className="mt-2 rounded-ctl bg-rose-soft px-3 py-2 text-[12.5px] text-rose">
+          {failed.map((f) => <div key={f}>{f}</div>)}
+        </div>
+      )}
     </div>
   );
 }

@@ -181,16 +181,43 @@ export function downloadPoster(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-/** Shrink a picked design for upload: 1080 wide, JPEG. Gives base64 (no data: prefix). */
-export async function designForUpload(file: File): Promise<{ b64: string; w: number; h: number }> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1080 / bmp.width);
+/** Read a picked image (falls back to <img> for formats createImageBitmap can't open). */
+async function decode(file: File): Promise<{ src: CanvasImageSource; w: number; h: number }> {
+  try {
+    const bmp = await createImageBitmap(file);
+    return { src: bmp, w: bmp.width, h: bmp.height };
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await loadImage(url);
+      return { src: img, w: img.naturalWidth, h: img.naturalHeight };
+    } catch {
+      throw new Error(`${file.name}: can't open this image. Use JPG or PNG.`);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+}
+
+/** Shrink a picked design for upload: 1080 wide, JPEG, under ~2.5 MB. */
+export async function designForUpload(file: File): Promise<{ blob: Blob; w: number; h: number }> {
+  const { src, w, h } = await decode(file);
+  if (!w || !h) throw new Error(`${file.name}: can't open this image. Use JPG or PNG.`);
+  const k = Math.min(1, 1080 / w);
   const cv = document.createElement("canvas");
-  cv.width = Math.round(bmp.width * k);
-  cv.height = Math.round(bmp.height * k);
-  cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  const blob: Blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read the image"))), "image/jpeg", 0.9));
-  return { b64: await toB64(blob), w: cv.width, h: cv.height };
+  cv.width = Math.round(w * k);
+  cv.height = Math.round(h * k);
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#FFFFFF"; // transparent PNGs get a white background, not black
+  c.fillRect(0, 0, cv.width, cv.height);
+  c.drawImage(src, 0, 0, cv.width, cv.height);
+  let blob: Blob | null = null;
+  for (const q of [0.9, 0.82, 0.72, 0.6]) {
+    blob = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/jpeg", q));
+    if (blob && blob.size <= 2_500_000) break;
+  }
+  if (!blob) throw new Error(`${file.name}: couldn't read the image`);
+  return { blob, w: cv.width, h: cv.height };
 }
 export async function toB64(blob: Blob): Promise<string> {
   const buf = new Uint8Array(await blob.arrayBuffer());
