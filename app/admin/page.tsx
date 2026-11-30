@@ -4,7 +4,7 @@
 // login), change plan and renewal, suspend, reset the owner's password, delete.
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Archive, BarChart3, CalendarClock, Check, Copy, KeyRound, LogOut, Mail, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Store, Ticket, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, BarChart3, CalendarClock, Check, Copy, Image as ImageIcon, KeyRound, LogOut, Mail, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Store, Ticket, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Spinner, Wordmark } from "@/components/shell";
 import { Button, Chips, Field, Pill, Segmented, Sheet, Toggle, inputCls } from "@/components/ui";
@@ -18,6 +18,7 @@ import { AdminReportsSheet, eventText } from "@/components/admin-reports";
 import { STATE_TONE, daysTo, monthlyRevenue, planState, stateText, type PlanState } from "@/lib/admin-plan";
 import { ErrorsSheet } from "@/components/admin-errors";
 import { BackupsSheet } from "@/components/admin-backups";
+import { PostersSheet } from "@/components/admin-posters";
 import { TwoStepCard, TwoStepGate } from "@/components/two-step";
 import {
   adminCreate,
@@ -94,6 +95,7 @@ export default function AdminPage() {
     setNewErrors(0);
   };
   const [backupsOpen, setBackupsOpen] = useState(false);
+  const [postersOpen, setPostersOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [twoOpen, setTwoOpen] = useState(false);
 
@@ -197,6 +199,7 @@ export default function AdminPage() {
             <Button variant="tinted" onClick={() => setBackupsOpen(true)}><Archive size={17} /> Backups</Button>
             <Button variant="tinted" onClick={() => setPlatformOpen(true)}><MessageCircle size={17} /> Payments & reminders</Button>
             <Button variant="tinted" onClick={() => setCouponsOpen(true)}><Ticket size={17} /> Plan coupons</Button>
+            <Button variant="tinted" onClick={() => setPostersOpen(true)}><ImageIcon size={17} /> Festival posters</Button>
             <Button onClick={() => setAdding(true)}><Plus size={18} /> Add restaurant</Button>
           </div>
         </div>
@@ -319,6 +322,7 @@ export default function AdminPage() {
       <PlanCouponsSheet open={couponsOpen} onClose={() => setCouponsOpen(false)} />
       <AdminReportsSheet open={reportsOpen} onClose={() => setReportsOpen(false)} list={list ?? []} onOpen={(id) => { setReportsOpen(false); setOpenId(id); }} />
       <BackupsSheet open={backupsOpen} onClose={() => setBackupsOpen(false)} />
+      <PostersSheet open={postersOpen} onClose={() => setPostersOpen(false)} />
       <ErrorsSheet open={errorsOpen} onClose={() => setErrorsOpen(false)} names={Object.fromEntries((list ?? []).map((r) => [r.id, r.name]))} />
 
       <Sheet open={twoOpen} onClose={() => setTwoOpen(false)} title="Two-step login">

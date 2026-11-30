@@ -3,6 +3,7 @@
 import { env, log } from "@/lib/server/env";
 import { json } from "@/lib/server/http";
 import { runBackups } from "@/lib/server/backups";
+import { runPosterJob } from "@/lib/server/posters";
 import { timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -21,9 +22,17 @@ export async function GET(req: Request) {
   if (!process.env.CRON_SECRET) return json({ error: "CRON_SECRET is not set" }, 503);
   if (!authorized(req)) return json({ error: "Unauthorized" }, 401);
   if (!env.serviceKey) return json({ error: "not_configured" }, 503);
+  // festival posters first (quick, and never holds up the backups): designs for live
+  // occasions, and images deleted 8 days after their last day
+  let posters: unknown = null;
+  try {
+    posters = await Promise.race([runPosterJob(), new Promise((r) => setTimeout(() => r({ timedOut: true }), 15_000))]);
+  } catch (e) {
+    log("posters.cron_failed", { reason: (e as Error).message.slice(0, 160) });
+  }
   try {
     const sunday = new Date(Date.now() + 5.5 * 3600_000).getUTCDay() === 0;
-    return json({ ok: true, ...(await runBackups({ email: sunday })) });
+    return json({ ok: true, ...(await runBackups({ email: sunday })), posters });
   } catch (e) {
     log("backup.cron_failed", { reason: (e as Error).message.slice(0, 160) });
     return json({ error: "failed" }, 500);

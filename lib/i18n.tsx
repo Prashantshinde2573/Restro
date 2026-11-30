@@ -21,6 +21,7 @@ const dict = {
   payroll: { en: "Attendance & pay", mr: "हजेरी आणि पगार", hi: "हाज़िरी और वेतन" },
   attendance: { en: "My attendance", mr: "माझी हजेरी", hi: "मेरी हाज़िरी" },
   marketing: { en: "Campaigns", mr: "मोहिमा", hi: "कैंपेन" },
+  posters: { en: "Festival posters", mr: "सणांचे पोस्टर", hi: "त्योहार पोस्टर" },
   insights: { en: "Insights", mr: "इनसाइट्स", hi: "इनसाइट्स" },
   reports: { en: "Reports", mr: "रिपोर्ट्स", hi: "रिपोर्ट" },
   activity: { en: "Activity", mr: "हालचाली", hi: "गतिविधि" },
