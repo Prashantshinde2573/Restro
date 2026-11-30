@@ -3,7 +3,7 @@
 import { L } from "@/lib/i18n";
 import { hasPerm, hasTables, inOutlet } from "@/lib/access";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, Camera, FolderPlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Check, FolderPlus, ListChecks, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { RecipeEditor, RecipeHint } from "@/components/recipe-editor";
 import { Button, DietMark, Field, Group, Hint, Page, PageHeader, Pill, Segmented, SelectMenu, Sheet, Toggle, inputCls } from "@/components/ui";
@@ -22,6 +22,7 @@ const CAT_ICONS = ["🍢", "🍛", "🫓", "🍚", "🍨", "🥤", "☕", "🍕"
 
 type Draft = {
   name: string;
+  desc: string;
   price: string;
   categoryId: string;
   diet: Diet;
@@ -62,6 +63,13 @@ export default function MenuPage() {
   const mainId = mainOutletId(outlets);
   const otherOutlets = outlets.filter((o) => o.id !== outletNow.id).map((o) => ({ ...o, dishes: menuFor(allMenu, o, mainId).length })).filter((o) => o.dishes > 0);
   const [confirmDel, setConfirmDel] = useState(false);
+  // pick several dishes and delete them together
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()); setBulkConfirm(false); };
+  const togglePick = (ids: string[], on: boolean) =>
+    setPicked((p) => { const n = new Set(p); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
   // "sold" = plates in the last 7 days, from real orders
   const items = useMemo(() => {
     const since = Date.now() - 7 * 86_400_000;
@@ -85,7 +93,7 @@ export default function MenuPage() {
   const engineeringOn = useFeature("menuEngineering") === "ok";
   const stockOn = useFeature("stock") === "ok";
   const stockHere = useStock().filter((x) => !x.outletId || x.outletId === outletNow.id);
-  const blank = (catId?: string): Draft => ({ name: "", price: "", categoryId: catId ?? cats[0]?.id ?? "", diet: "veg", station: "kitchen", sweet: false, photos: [], spice: 0, isNew: false, tags: [], options: [], sizes: [], cost: "", recipe: [] });
+  const blank = (catId?: string): Draft => ({ name: "", desc: "", price: "", categoryId: catId ?? cats[0]?.id ?? "", diet: "veg", station: "kitchen", sweet: false, photos: [], spice: 0, isNew: false, tags: [], options: [], sizes: [], cost: "", recipe: [] });
   const [draft, setDraft] = useState<Draft>(blank());
   const setEdit = (m: MenuItem | "new" | null, catId?: string) => {
     setEditRaw(m);
@@ -93,7 +101,7 @@ export default function MenuPage() {
     const it = m && m !== "new" ? m : null;
     setDraft(
       it
-        ? { name: it.name, price: String(it.price), categoryId: it.categoryId, diet: it.diet, station: it.station, sweet: !!it.sweet, photos: it.photos ?? [], spice: it.spice ?? 0, isNew: !!it.isNew, tags: it.tags ?? [], options: it.options ?? [], sizes: it.sizes ?? [], cost: it.cost ? String(it.cost) : "", recipe: it.recipe ?? [] }
+        ? { name: it.name, desc: it.desc ?? "", price: String(it.price), categoryId: it.categoryId, diet: it.diet, station: it.station, sweet: !!it.sweet, photos: it.photos ?? [], spice: it.spice ?? 0, isNew: !!it.isNew, tags: it.tags ?? [], options: it.options ?? [], sizes: it.sizes ?? [], cost: it.cost ? String(it.cost) : "", recipe: it.recipe ?? [] }
         : blank(catId),
     );
     setNewCat(null);
@@ -153,6 +161,9 @@ export default function MenuPage() {
           <div className="flex gap-2">
             <Button size="sm" variant="plain" aria-label={L("Categories")} onClick={() => { setNewCat(null); setCatsOpen(true); }}><FolderPlus size={16} /> {L("Categories")}</Button>
             {canEditDishes && <Button size="sm" variant="tinted" onClick={() => setFromPhoto(true)}><Camera size={16} /> <span className="hidden sm:inline">{L("From photo")}</span><span className="sm:hidden">{L("Photo")}</span></Button>}
+            {canEditDishes && items.length > 0 && !selecting && (
+              <Button size="sm" variant="plain" aria-label={L("Select dishes")} onClick={() => { setTab("dishes"); setSelecting(true); }}><ListChecks size={16} /> <span className="hidden sm:inline">{L("Select")}</span></Button>
+            )}
             {canEditDishes && <Button size="sm" onClick={() => setEdit("new")}><Plus size={16} /> {L("Add dish")}</Button>}
           </div>
         }
@@ -178,7 +189,8 @@ export default function MenuPage() {
             canEdit={canEditDishes}
             drag={drag}
             startDrag={startDrag}
-            onOpen={(m) => (canEditDishes ? setEdit(m) : toast(L("Ask the owner or your manager to change this dish. You can mark it sold out here.")))}
+            select={selecting && canEditDishes ? { picked, toggle: togglePick } : null}
+            onOpen={(m) => (selecting ? togglePick([m.id], !picked.has(m.id)) : canEditDishes ? setEdit(m) : toast(L("Ask the owner or your manager to change this dish. You can mark it sold out here.")))}
             onAdd={(catId) => setEdit("new", catId)}
             onEditCat={(c) => setCatEdit({ id: c.id, name: c.name, icon: c.icon || "🍽️" })}
             onNewCat={() => { setNewCat(null); setCatsOpen(true); }}
@@ -245,6 +257,58 @@ export default function MenuPage() {
         )}
       </Page>
 
+      {selecting && (
+        <div className="fixed inset-x-3 bottom-[76px] z-30 lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[560px] lg:-translate-x-1/2 lg:pl-[120px]">
+          <div className="flex items-center gap-2 rounded-[18px] bg-ink px-3 py-2.5 text-white shadow-float">
+            <button aria-label={L("Stop selecting")} onClick={stopSelecting} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/10"><X size={18} /></button>
+            <span className="min-w-0 flex-1 text-[14.5px] font-semibold tnum">{L("{0} selected", picked.size)}</span>
+            <button
+              onClick={() => togglePick(items.map((m) => m.id), picked.size < items.length)}
+              className="shrink-0 rounded-full px-3 py-2 text-[13.5px] font-semibold text-white/90 hover:bg-white/10"
+            >
+              {picked.size < items.length ? L("Select all") : L("Clear")}
+            </button>
+            <button
+              disabled={!picked.size}
+              onClick={() => setBulkConfirm(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose px-3.5 py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
+            >
+              <Trash2 size={15} /> {L("Delete")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Sheet open={bulkConfirm} onClose={() => setBulkConfirm(false)} title={L("Delete {0} dishes?", picked.size)}>
+        {(() => {
+          const list = items.filter((m) => picked.has(m.id));
+          const reward = list.find((m) => isStampReward(m.id));
+          return (
+            <div className="space-y-4">
+              <p className="text-[14.5px] text-muted">{L("They are removed from the menu at {0}. Old bills and reports keep their names.", outletNow.name)}{reward && L(" {0} is the free dish of your stamp card: pick another dish there after this.", reward.name)}</p>
+              <div className="max-h-[220px] overflow-y-auto rounded-group bg-surface px-4 py-2">
+                {list.map((m) => (
+                  <div key={m.id} className="flex items-center gap-2 border-b border-line/70 py-2 text-[14px] last:border-0"><DietMark diet={m.diet} /><span className="min-w-0 flex-1 truncate">{m.name}</span><span className="text-muted tnum">{inr(m.price)}</span></div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="plain" onClick={() => setBulkConfirm(false)}>{L("Keep")}</Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    const n = menuActions.removeMany([...picked]);
+                    stopSelecting();
+                    toast(n === 1 ? L("1 dish deleted") : L("{0} dishes deleted", n));
+                  }}
+                >
+                  <Trash2 size={16} /> {L("Delete {0}", picked.size)}
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Sheet>
+
       <Sheet open={copyOpen} onClose={() => setCopyOpen(false)} title={L("Copy dishes to {0}", outletNow.name)}>
         <p className="text-[14.5px] text-muted">{L("The dishes are copied with their prices, photos and categories. After that each outlet changes its own; dishes")} {outletNow.name} {L("already has (same name) are skipped.")}</p>
         <div className="mt-4 space-y-2.5">
@@ -277,6 +341,7 @@ export default function MenuPage() {
             onClick={() => {
               const patch = {
                 name: draft.name.trim(),
+                desc: draft.desc.trim().replace(/\n{3,}/g, "\n\n"),
                 price: Math.round(priceNum),
                 categoryId: draft.categoryId,
                 diet: draft.diet,
@@ -312,6 +377,16 @@ export default function MenuPage() {
         <div className="space-y-4">
           <PhotoUploader photos={draft.photos} onChange={(photos) => setDraft({ ...draft, photos })} />
           <Field label={L("Dish name")}><input className={inputCls} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={L("e.g. Paneer Tikka")} /></Field>
+          <Field label={L("Description (optional)")} hint={L("Guests see it under the dish name. For a thali, write what comes in it.")}>
+            <textarea
+              className={clsx(inputCls, "h-auto min-h-[76px] resize-y py-2.5 leading-snug")}
+              rows={3}
+              maxLength={300}
+              value={draft.desc}
+              onChange={(e) => setDraft({ ...draft, desc: e.target.value })}
+              placeholder={L("e.g. 2 chapati, rice, dal, 2 sabzi, salad, papad, sweet")}
+            />
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={L("Price (₹, before GST)")}>
               {sized ? (
@@ -662,7 +737,9 @@ function DishThumb({ m }: { m: Item }) {
   );
 }
 
-function MenuList({ cats, items, canEdit, drag, startDrag, onOpen, onAdd, onEditCat, onNewCat, onAvailable, ghost }: {
+type Pick = { picked: Set<string>; toggle: (ids: string[], on: boolean) => void } | null;
+function MenuList({ cats, items, canEdit, drag, startDrag, onOpen, onAdd, onEditCat, onNewCat, onAvailable, ghost, select }: {
+  select?: Pick;
   cats: Cat[]; items: Item[]; canEdit: boolean; drag: DishDrag | null; startDrag: (m: MenuItem) => (e: RPointerEvent) => void;
   onOpen: (m: Item) => void; onAdd: (catId: string) => void; onEditCat: (c: Cat) => void; onNewCat: () => void;
   onAvailable: (m: Item, v: boolean) => void; ghost: ReactNode;
@@ -766,8 +843,12 @@ function MenuList({ cats, items, canEdit, drag, startDrag, onOpen, onAdd, onEdit
                   <h2 className="truncate text-[17px] font-semibold leading-tight">{c.name}</h2>
                   <p className="text-[12.5px] text-muted">{all.length} {L("dish")}{all.length === 1 ? "" : "es"}{soldOut ? L(" · {0} sold out", soldOut) : ""}</p>
                 </div>
-                <button onClick={() => onEditCat(c)} aria-label={L("Edit category {0}", c.name)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-muted hover:bg-surface hover:text-ink"><Pencil size={13} /> <span className="hidden sm:inline">{L("Edit")}</span></button>
-                {canEdit && <button onClick={() => onAdd(c.id)} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-jade ring-1 ring-line hover:bg-jade-soft"><Plus size={14} /> {L("Dish")}</button>}
+                {select && list.length > 0 && (() => {
+                  const all2 = list.every((m) => select.picked.has(m.id));
+                  return <button onClick={() => select.toggle(list.map((m) => m.id), !all2)} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-jade ring-1 ring-line hover:bg-jade-soft">{all2 ? L("Clear") : L("Select all")}</button>;
+                })()}
+                {!select && <button onClick={() => onEditCat(c)} aria-label={L("Edit category {0}", c.name)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-muted hover:bg-surface hover:text-ink"><Pencil size={13} /> <span className="hidden sm:inline">{L("Edit")}</span></button>}
+                {canEdit && !select && <button onClick={() => onAdd(c.id)} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-jade ring-1 ring-line hover:bg-jade-soft"><Plus size={14} /> {L("Dish")}</button>}
               </div>
               <div className="overflow-hidden rounded-group bg-surface">
                 {list.length === 0 ? (
@@ -777,7 +858,7 @@ function MenuList({ cats, items, canEdit, drag, startDrag, onOpen, onAdd, onEdit
                     <p className="px-4 py-6 text-center text-[14px] text-muted">{L("No dishes yet.")}</p>
                   )
                 ) : (
-                  list.map((m) => <DishRow key={m.id} m={m} canEdit={canEdit} dragging={drag?.id === m.id} startDrag={startDrag} onOpen={onOpen} onAvailable={onAvailable} />)
+                  list.map((m) => <DishRow key={m.id} m={m} canEdit={canEdit} dragging={drag?.id === m.id} startDrag={startDrag} onOpen={onOpen} onAvailable={onAvailable} picked={select ? select.picked.has(m.id) : undefined} />)
                 )}
               </div>
             </section>
@@ -788,29 +869,45 @@ function MenuList({ cats, items, canEdit, drag, startDrag, onOpen, onAdd, onEdit
           <section>
             <h2 className="mb-2 px-1 text-[17px] font-semibold">{L("No category")}</h2>
             <div className="overflow-hidden rounded-group bg-surface">
-              {lost.map((m) => <DishRow key={m.id} m={m} canEdit={canEdit} dragging={drag?.id === m.id} startDrag={startDrag} onOpen={onOpen} onAvailable={onAvailable} />)}
+              {lost.map((m) => <DishRow key={m.id} m={m} canEdit={canEdit} dragging={drag?.id === m.id} startDrag={startDrag} onOpen={onOpen} onAvailable={onAvailable} picked={select ? select.picked.has(m.id) : undefined} />)}
             </div>
           </section>
         )}
-        {canEdit && !filtering && (
+        {canEdit && !filtering && !select && (
           <button onClick={onNewCat} className="flex w-full items-center justify-center gap-2 rounded-group border border-dashed border-line px-4 py-4 text-[14px] font-semibold text-muted hover:text-ink lg:hidden">
             <Plus size={16} /> {L("New category")}</button>
         )}
         {ghost}
+        {select && <div className="h-20" aria-hidden />}
       </div>
     </div>
   );
 }
 
-function DishRow({ m, canEdit, dragging, startDrag, onOpen, onAvailable }: {
+function DishRow({ m, canEdit, dragging, startDrag, onOpen, onAvailable, picked }: {
   m: Item; canEdit: boolean; dragging: boolean; startDrag: (m: MenuItem) => (e: RPointerEvent) => void;
   onOpen: (m: Item) => void; onAvailable: (m: Item, v: boolean) => void;
+  /** selecting dishes: is this one picked (undefined = not selecting) */
+  picked?: boolean;
 }) {
+  const selecting = picked !== undefined;
   const margin = m.price > 0 ? Math.round(((m.price - m.cost) / m.price) * 100) : 0;
   const price = hasSizes(m) ? sizesOf(m).map((z) => `${z.name} ${inr(z.price)}`).join(" · ") : inr(m.price);
   return (
-    <div className={clsx("group flex items-center gap-3 border-b border-line/70 px-3 py-3 last:border-0 sm:px-4", dragging && "opacity-40", !m.available && "bg-sunken/40")}>
-      {canEdit && <span className="hidden sm:block"><DragHandle name={m.name} onPointerDown={startDrag(m)} /></span>}
+    <div className={clsx("group flex items-center gap-3 border-b border-line/70 px-3 py-3 last:border-0 sm:px-4", dragging && "opacity-40", !m.available && !selecting && "bg-sunken/40", picked && "bg-jade-soft/50")}>
+      {selecting ? (
+        <button
+          role="checkbox"
+          aria-checked={picked}
+          aria-label={L("Select {0}", m.name)}
+          onClick={() => onOpen(m)}
+          className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] ring-2 ring-inset transition", picked ? "bg-jade text-white ring-jade" : "bg-surface ring-line")}
+        >
+          {picked && <Check size={15} strokeWidth={3} />}
+        </button>
+      ) : (
+        canEdit && <span className="hidden sm:block"><DragHandle name={m.name} onPointerDown={startDrag(m)} /></span>
+      )}
       <button onClick={() => onOpen(m)} className={clsx("flex min-w-0 flex-1 items-center gap-3 text-left", !m.available && "opacity-60")}>
         <DishThumb m={m} />
         <span className="min-w-0">
@@ -826,10 +923,12 @@ function DishRow({ m, canEdit, dragging, startDrag, onOpen, onAvailable }: {
           </span>
         </span>
       </button>
-      <span className="flex shrink-0 items-center gap-2.5">
-        <span className={clsx("hidden text-[12.5px] font-semibold sm:inline", m.available ? "text-jade-deep" : "text-rose")}>{m.available ? L("Available") : L("Sold out")}</span>
-        <Toggle label={L("{0} available", m.name)} checked={m.available} onChange={(v) => onAvailable(m, v)} />
-      </span>
+      {!selecting && (
+        <span className="flex shrink-0 items-center gap-2.5">
+          <span className={clsx("hidden text-[12.5px] font-semibold sm:inline", m.available ? "text-jade-deep" : "text-rose")}>{m.available ? L("Available") : L("Sold out")}</span>
+          <Toggle label={L("{0} available", m.name)} checked={m.available} onChange={(v) => onAvailable(m, v)} />
+        </span>
+      )}
     </div>
   );
 }

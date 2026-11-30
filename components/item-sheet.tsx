@@ -114,7 +114,7 @@ export function ItemSheet({
               <SpiceMeter level={item.spice} withLabel />
             </div>
             <div className="mt-2 text-[20px] font-semibold tnum">{sizes.length ? `${inr(size!.price)}${size ? ` · ${size.name}` : ""}` : inr(item.price)}</div>
-            {item.desc && <p className="mt-1 text-[15px] leading-relaxed text-muted">{item.desc}</p>}
+            {item.desc && <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-muted">{item.desc}</p>}
           </div>
           {sizes.length > 0 && (
             <section>
