@@ -1,7 +1,8 @@
 // Puts a restaurant's details on a festival design, on the phone (nothing is stored on the
 // server). The design keeps its bottom ~30% plain. Over it goes a curved band in the design's own
 // colours (deep for dark designs, cream for light ones) with the logo, name, address and phone,
-// like a printed poster's footer; the offer (or greeting) sits on a gold ribbon above the curve.
+// like a printed poster's footer. The offer sits on a red sale ribbon with a "%" sticker above the
+// curve, right on the design (the greeting, when there is no offer, on a small pill).
 import type { PosterDetails, PosterOffer } from "./posters";
 
 const FONT = '"Instrument Sans Variable", "Instrument Sans Fallback", "Noto Sans Devanagari", system-ui, sans-serif';
@@ -108,6 +109,98 @@ function isCutout(logo: HTMLImageElement): boolean {
   }
 }
 
+/** The offer: a red sale ribbon with notched ends, slightly tilted, with a gold "%" sticker on
+ *  its left and a stitched line inside, so it reads as a discount at a glance. */
+function drawOffer(c: CanvasRenderingContext2D, text: string, W: number, bottom: number, px: number, u: number) {
+  const rh = 88 * u;
+  const r = rh * 0.78; // sticker radius
+  const notch = rh * 0.32;
+  const maxText = W - 2 * px - r * 1.6 - notch * 2 - 40 * u;
+  const size = fit(c, text, 800, Math.round(38 * u), Math.round(22 * u), maxText);
+  const tw = Math.min(maxText, c.measureText(text).width);
+  const w = tw + r * 1.15 + notch * 2 + 46 * u;
+  const x = (W - w) / 2 + r * 0.35;
+  const y = bottom - rh - 30 * u;
+  c.save();
+  c.translate(W / 2, y + rh / 2);
+  c.rotate((-2.5 * Math.PI) / 180);
+  c.translate(-W / 2, -(y + rh / 2));
+  // ribbon
+  const ribbon = () => {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w - notch, y + rh / 2);
+    c.lineTo(x + w, y + rh);
+    c.lineTo(x, y + rh);
+    c.lineTo(x + notch, y + rh / 2);
+    c.closePath();
+  };
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.35)";
+  c.shadowBlur = 18 * u;
+  c.shadowOffsetY = 6 * u;
+  ribbon();
+  const g = c.createLinearGradient(0, y, 0, y + rh);
+  g.addColorStop(0, "#F0443A");
+  g.addColorStop(1, "#B3141F");
+  c.fillStyle = g;
+  c.fill();
+  c.restore();
+  // stitched line, like a coupon
+  c.save();
+  c.beginPath();
+  c.moveTo(x + notch + 14 * u, y + 10 * u);
+  c.lineTo(x + w - notch - 14 * u, y + 10 * u);
+  c.moveTo(x + notch + 14 * u, y + rh - 10 * u);
+  c.lineTo(x + w - notch - 14 * u, y + rh - 10 * u);
+  c.setLineDash([10 * u, 8 * u]);
+  c.strokeStyle = "rgba(255,255,255,0.55)";
+  c.lineWidth = 2.5 * u;
+  c.stroke();
+  c.restore();
+  // text
+  c.fillStyle = "#FFFFFF";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = `800 ${size}px ${FONT}`;
+  const textX = x + r * 1.15 + (w - r * 1.15 - notch) / 2;
+  c.fillText(clip(c, text, maxText), textX, y + rh / 2 + size * 0.05);
+  // "%" sticker: a gold burst over the left end
+  const sx = x + r * 0.35, sy = y + rh / 2;
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.35)";
+  c.shadowBlur = 14 * u;
+  c.shadowOffsetY = 4 * u;
+  c.beginPath();
+  const spikes = 18;
+  for (let i = 0; i < spikes * 2; i++) {
+    const rr = i % 2 ? r * 0.86 : r;
+    const a = (i * Math.PI) / spikes - Math.PI / 2;
+    const px2 = sx + Math.cos(a) * rr, py2 = sy + Math.sin(a) * rr;
+    if (i) c.lineTo(px2, py2);
+    else c.moveTo(px2, py2);
+  }
+  c.closePath();
+  const gg = c.createRadialGradient(sx - r * 0.3, sy - r * 0.3, r * 0.1, sx, sy, r);
+  gg.addColorStop(0, "#FFE9A8");
+  gg.addColorStop(1, "#E0A12E");
+  c.fillStyle = gg;
+  c.fill();
+  c.restore();
+  c.beginPath();
+  c.arc(sx, sy, r * 0.7, 0, Math.PI * 2);
+  c.strokeStyle = "rgba(122,62,0,0.45)";
+  c.lineWidth = 2 * u;
+  c.setLineDash([4 * u, 4 * u]);
+  c.stroke();
+  c.setLineDash([]);
+  c.fillStyle = "#9E1018";
+  c.font = `800 ${Math.round(r * 0.95)}px ${FONT}`;
+  c.fillText("%", sx, sy + r * 0.04);
+  c.restore();
+}
+
 export interface ComposeInput {
   design: string; // image link
   details: PosterDetails;
@@ -153,9 +246,6 @@ export async function drawPoster({ design, details, offer, greeting }: ComposeIn
     c.closePath();
   };
   c.save();
-  c.shadowColor = "rgba(0,0,0,0.28)";
-  c.shadowBlur = 36 * u;
-  c.shadowOffsetY = -6 * u;
   curve();
   const g = c.createLinearGradient(0, top - lift, 0, H);
   g.addColorStop(0, css(bandTop));
@@ -250,36 +340,29 @@ export async function drawPoster({ design, details, offer, greeting }: ComposeIn
   });
   for (const r of rows) y += r() + gap;
 
-  // above the curve: the offer on a gold ribbon, else the greeting
-  const ribbon = offer?.text || greeting || "";
-  if (ribbon) {
-    const isOffer = !!offer?.text;
-    const rh = Math.round(76 * u);
+  // above the curve, right on the design: the offer as a sale ribbon with a "%" sticker,
+  // else the greeting on a small pill
+  const lineY = top - lift * 1.15; // highest point of the curve, roughly
+  if (offer?.text) drawOffer(c, offer.text, W, lineY, px, u);
+  else if (greeting) {
+    const rh = Math.round(70 * u);
     const maxW = W - 2 * px;
-    const size = fit(c, ribbon, 700, Math.round(36 * u), Math.round(22 * u), maxW - rh);
-    const rw = Math.min(maxW, c.measureText(ribbon).width + rh * 1.2);
-    const rx = (W - rw) / 2;
-    const ry = top - lift * 1.15 - rh - 18 * u;
+    const size = fit(c, greeting, 700, Math.round(34 * u), Math.round(22 * u), maxW - rh);
+    const rw = Math.min(maxW, c.measureText(greeting).width + rh * 1.2);
+    const ry = lineY - rh - 22 * u;
     c.save();
-    c.shadowColor = "rgba(0,0,0,0.3)";
-    c.shadowBlur = 18 * u;
-    c.shadowOffsetY = 4 * u;
-    roundRect(c, rx, ry, rw, rh, rh / 2);
-    if (isOffer) {
-      const gg = c.createLinearGradient(0, ry, 0, ry + rh);
-      gg.addColorStop(0, "#F8DE9C");
-      gg.addColorStop(1, "#D9A03E");
-      c.fillStyle = gg;
-    } else {
-      c.fillStyle = css(band, 0.88);
-    }
+    c.shadowColor = "rgba(0,0,0,0.25)";
+    c.shadowBlur = 14 * u;
+    c.shadowOffsetY = 3 * u;
+    roundRect(c, (W - rw) / 2, ry, rw, rh, rh / 2);
+    c.fillStyle = css(band, 0.9);
     c.fill();
     c.restore();
-    c.fillStyle = isOffer ? "#3A2508" : css(ink);
+    c.fillStyle = css(ink);
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = `700 ${size}px ${FONT}`;
-    c.fillText(clip(c, ribbon, rw - rh * 0.6), W / 2, ry + rh / 2 + size * 0.04);
+    c.fillText(clip(c, greeting, rw - rh * 0.6), W / 2, ry + rh / 2 + size * 0.04);
   }
   return cv;
 }
