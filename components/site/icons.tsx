@@ -104,6 +104,13 @@ export const IconShield = (p: P) => (
     <path d="M11.5 16l3 3 6-6.5" />
   </Base>
 );
+export const IconPoster = (p: P) => (
+  <Base {...p}>
+    <rect x="6" y="4" width="20" height="24" rx="3" />
+    <path d="M6 21.5c4-2.5 6.5-2.5 10 0s6 2.5 10 0" />
+    <path d="M16 8.5l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" />
+  </Base>
+);
 export const IconStar = (p: P) => (
   <Base {...p}>
     <path d="M16 4.5l3.4 7 7.6 1.1-5.5 5.4 1.3 7.6L16 22l-6.8 3.6 1.3-7.6L5 12.6l7.6-1.1z" />

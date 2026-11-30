@@ -101,6 +101,7 @@ export const en: Manual = {
             ["Activity log (who did what)", "—", "✓", "✓", "✓"],
             ["Guest book, feedback, WhatsApp campaigns", "—", "✓", "✓", "✓"],
             ["Discount coupons for guests", "—", "✓", "✓", "✓"],
+            ["Festival posters with your name and logo", "—", "✓", "✓", "✓"],
             ["Voice ordering", "—", "—", "✓", "✓"],
             ["Prep forecast (tomorrow's prep)", "—", "—", "✓", "✓"],
             ["Insights and Leak guard", "—", "—", "✓", "✓"],
