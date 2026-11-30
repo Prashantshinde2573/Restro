@@ -1288,3 +1288,59 @@ export async function waMessages(limit = 50): Promise<WaMessage[]> {
   const { data } = await sb().from("wa_messages").select("id,kind,to_phone,template,status,error,created_at").eq("rid", rid).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []) as WaMessage[];
 }
+
+/* ---------------- festival posters ---------------- */
+import type { OwnerPosters, PosterOffer, PosterDetails, PosterPhase } from "./posters";
+async function postersCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const { data } = await sb().auth.getSession();
+  const r = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: { "content-type": "application/json", ...(data.session ? { authorization: `Bearer ${data.session.access_token}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (r.status === 503) throw new Error("Add SUPABASE_SERVICE_ROLE_KEY in Vercel to use festival posters.");
+  if (!r.ok) throw new Error(j.error ?? "Something went wrong");
+  return j;
+}
+/** Owner: this restaurant's festival posters (current and past). */
+export const myPosters = () => postersCall<OwnerPosters>("/api/posters");
+export const savePosterOffer = (occasionId: string, offer: PosterOffer | null) => postersCall<{ ok: true; offer: PosterOffer | null }>("/api/posters", { occasionId, offer });
+export const markPosterDownloaded = (occasionId: string) => postersCall<{ ok: true }>("/api/posters", { occasionId, downloaded: true }).catch(() => undefined);
+
+export interface AdminOccasion {
+  id: string;
+  kind: "festival" | "custom";
+  festival: string | null;
+  title: string;
+  greeting: string;
+  event_date: string;
+  show_from: string;
+  last_day: string;
+  audience: "all" | "city" | "pick";
+  city: string;
+  rids: string[];
+  cleared_at: string | null;
+  phase: PosterPhase;
+  designs: { id: string; no: number; post: string | null; status: string | null }[];
+  deliveries: { rid: string; designNo: number; offer: string; downloaded: boolean }[];
+}
+export interface AdminPosterRestaurant {
+  id: string;
+  name: string;
+  plan: string;
+  city: string;
+  running: boolean;
+  mode: "auto" | "on" | "off";
+  on: boolean;
+  details: PosterDetails;
+  setup: PosterDetails;
+  edited: { name: boolean; phone: boolean; address: boolean; logo: boolean };
+}
+export interface AdminPosters {
+  festivals: { key: string; name: string; date: string; greeting: string }[];
+  occasions: AdminOccasion[];
+  restaurants: AdminPosterRestaurant[];
+}
+/** Super admin: festival posters (Admin → Festival posters). */
+export const adminPosters = <T = { ok: true }>(action: string, body: Record<string, unknown> = {}) => postersCall<T>("/api/admin/posters", { action, ...body });

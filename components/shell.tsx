@@ -3,12 +3,13 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
+import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
 import { FEATURES, PLAN_NAME, featureState, hasPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
 import { inKitchen, liveCalls, toAccept, sessionActions, useAccount, useCalls, useCurrentOutlet, useMe, useMembers, useOrders, useOutlets, useStock } from "@/lib/live";
-import { cloudSignOut, useCloud } from "@/lib/cloud";
+import { cloudConfigured, cloudSignOut, useCloud } from "@/lib/cloud";
+import { PosterNotices, usePosterCount } from "./poster-notices";
 import { useReady } from "@/lib/store";
 import { ChangePassword } from "./owner-auth";
 import { Avatar, Button, Pill, Sheet } from "./ui";
@@ -71,6 +72,7 @@ const groups: { key: TKey; items: NavItem[] }[] = [
     items: [
       { href: "/app/guests", key: "customers", icon: Users },
       { href: "/app/campaigns", key: "marketing", icon: Megaphone },
+      { href: "/app/posters", key: "posters", icon: ImageIcon },
       { href: "/app/insights", key: "insights", icon: Sparkles },
       { href: "/app/reports", key: "reports", icon: BarChart3 },
       { href: "/app/activity", key: "activity", icon: History },
@@ -120,6 +122,7 @@ function useNav() {
     const r = routeFor(href);
     if (!r) return "ok"; // home
     if (href === "/app/attendance" && !onPayroll(me)) return null; // the owner, and sub admins the owner doesn't pay through the app
+    if (href === "/app/posters") return owner && cloudConfigured ? "ok" : null; // festival posters: the owner only
     if (r.feature) {
       const f = featureState(r.feature, plan, outletKinds(outlet));
       if (f === "type") return null; // not used in this kind of outlet — hidden
@@ -138,6 +141,7 @@ function useNav() {
   const tableAsks = tables.reduce((n, t) => n + t.parties.filter((p) => p.pendingApproval || p.status === "billing" || p.paymentPending).length, 0);
   const lowStock = useStock().filter((x) => here(x.outletId) && x.par > 0 && x.stock < x.par).length;
   const outletPeople = new Set(useMembers().filter((m) => onPayroll(m) && m.outletIds.includes(outlet.id)).map((m) => m.id));
+  const posters = usePosterCount();
   const asks = useAttendance().filter((a) => a.status === "pending" && a.memberId !== me?.id && outletPeople.has(a.memberId)).length;
   const counts: Record<string, number> = {
     "/app/orders": waiting,
@@ -145,6 +149,7 @@ function useNav() {
     "/app/tables": calls + tableAsks,
     "/app/inventory": lowStock,
     "/app/payroll": asks,
+    "/app/posters": posters,
   };
   const badgeOf = (href: string) => counts[href] || undefined;
   const navGroups = groups
@@ -690,6 +695,11 @@ function MobileTopBar() {
   );
 }
 
+/** Festival posters: the bell note and the number, for the owner only. */
+function OwnerPosterNotices() {
+  return <PosterNotices on={isOwner(useMe())} />;
+}
+
 function AppFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh lg:bg-sunken">
@@ -713,6 +723,7 @@ function AppFrame({ children }: { children: ReactNode }) {
             <TableJanitor />
             <WaiterCallBar />
             <HelpSheet />
+            <OwnerPosterNotices />
           </ClientOnly>
         </div>
       </main>

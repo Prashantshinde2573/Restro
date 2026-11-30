@@ -14,6 +14,30 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-11-30-festival-posters",
+    date: "2026-11-30",
+    tag: "new",
+    title: { en: "Festival posters with your name and logo", mr: "तुमचं नाव आणि लोगो असलेले सणांचे पोस्टर", hi: "आपके नाम और लोगो वाले त्योहार पोस्टर" },
+    points: {
+      en: [
+        "A few days before each festival, a ready greeting poster shows up in Festival posters, with your name, logo, phone and address on it.",
+        "Share it on WhatsApp in one tap, as a post or a status. Growth and up can add an offer: pick a coupon or write your own.",
+        "Images are removed 8 days after the festival; the list of posters you got stays.",
+      ],
+      mr: [
+        "प्रत्येक सणाच्या काही दिवस आधी “सणांचे पोस्टर” मध्ये तुमचं नाव, लोगो, फोन आणि पत्ता असलेला तयार शुभेच्छा पोस्टर येतो.",
+        "एका टॅपमध्ये WhatsApp वर पोस्ट किंवा स्टेटस म्हणून शेअर करा. Growth आणि वरच्या प्लॅनमध्ये ऑफर जोडता येते: कूपन निवडा किंवा स्वतः लिहा.",
+        "सणानंतर 8 दिवसांनी फोटो काढले जातात; तुम्हाला मिळालेल्या पोस्टरची यादी राहते.",
+      ],
+      hi: [
+        "हर त्योहार से कुछ दिन पहले “त्योहार पोस्टर” में आपके नाम, लोगो, फ़ोन और पते वाला तैयार शुभकामना पोस्टर आता है।",
+        "एक टैप में WhatsApp पर पोस्ट या स्टेटस के रूप में शेयर करें। Growth और ऊपर के प्लान में ऑफ़र जोड़ सकते हैं: कूपन चुनें या ख़ुद लिखें।",
+        "त्योहार के 8 दिन बाद तस्वीरें हटा दी जाती हैं; आपको मिले पोस्टरों की सूची रहती है।",
+      ],
+    },
+    href: "/app/posters",
+  },
+  {
     id: "2026-11-30-menu-select-delete",
     date: "2026-11-30",
     tag: "new",

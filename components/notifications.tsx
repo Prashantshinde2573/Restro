@@ -5,7 +5,7 @@ import { L } from "@/lib/i18n";
 // payments to confirm), and "Needs you now" on the home screen.
 import clsx from "clsx";
 import Link from "next/link";
-import { Bell, BellOff, BellRing, CalendarClock, ChefHat, Check, ChevronDown, Clock3, Play, ReceiptText, Smartphone, SprayCan, Star, UtensilsCrossed, Volume2, VolumeX, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarClock, Image as ImageIcon, ChefHat, Check, ChevronDown, Clock3, Play, ReceiptText, Smartphone, SprayCan, Star, UtensilsCrossed, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createStore } from "@/lib/store";
@@ -22,7 +22,7 @@ import { playSound, setSound, setSoundFor, SOUND_EVENTS, SOUNDS, useSound, useSo
 export interface Notice {
   id: string;
   at: string;
-  kind: "order" | "call" | "bill" | "claim" | "ready" | "kitchen" | "review" | "plan" | "clean";
+  kind: "order" | "call" | "bill" | "claim" | "ready" | "kitchen" | "review" | "plan" | "clean" | "poster";
   title: string;
   body: string;
   href: string;
@@ -38,7 +38,7 @@ export function pushNotice(n: Omit<Notice, "id" | "at">) {
   noticeStore.set([item, ...noticeStore.get()].slice(0, 60));
 }
 
-const icon = { order: ReceiptText, call: BellRing, bill: Smartphone, claim: Clock3, ready: UtensilsCrossed, kitchen: ChefHat, review: Star, plan: CalendarClock, clean: SprayCan };
+const icon = { order: ReceiptText, call: BellRing, bill: Smartphone, claim: Clock3, ready: UtensilsCrossed, kitchen: ChefHat, review: Star, plan: CalendarClock, clean: SprayCan, poster: ImageIcon };
 
 /** Bell with the unread count; opens the list. */
 export function NoticeBell({ dark = false }: { dark?: boolean }) {
