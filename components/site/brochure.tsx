@@ -2,14 +2,13 @@
 
 // The brochure as a book: pages turn with a real page curl (page-flip), two pages side by side
 // on a wide screen and one on a phone. Pages are images of the PDF (public/site/brochure/<lang>/);
-// they load only when the section comes near the screen. The book fits the screen's height, turns
-// a page every 3 seconds while nobody is pointing at it, and shows arrows at its sides on hover.
+// they load only when the section comes near the screen. The book fits the screen's height and
+// shows arrows at its sides on hover.
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { SectionHead } from "./head";
 
 const PAGES = 13;
-const AUTO_MS = 3000;
 const RATIO = 1557 / 1100; // page height / width
 const LANGS = {
   en: { label: "English", pdf: "/site/brochure/Restropi-brochure.pdf" },
@@ -36,25 +35,19 @@ export function BrochureBook() {
   const holder = useRef<HTMLDivElement>(null);
   const flip = useRef<Flip | null>(null);
   const [near, setNear] = useState(false);
-  const [inView, setInView] = useState(false);
   const [lang, setLang] = useState<Lang>("en");
   const [at, setAt] = useState(0);
   const [wide, setWide] = useState(true);
   const [ready, setReady] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [busy, setBusy] = useState(false); // a page is being turned or dragged
   const [pageW, setPageW] = useState(0); // one page's width at its largest
-  const held = useRef(0); // a touch pauses the turning for a while
 
-  // load the book only when the section is close to the screen; turn pages only while it's on it
+  // load the book only when the section is close to the screen
   useEffect(() => {
     const el = section.current;
     if (!el) return;
     const near = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (setNear(true), near.disconnect()), { rootMargin: "600px 0px" });
-    const seen = new IntersectionObserver((es) => setInView(es.some((e) => e.isIntersecting)), { threshold: 0.35 });
     near.observe(el);
-    seen.observe(el);
-    return () => (near.disconnect(), seen.disconnect());
+    return () => near.disconnect();
   }, []);
 
   useEffect(() => {
@@ -102,7 +95,6 @@ export function BrochureBook() {
       f.loadFromHTML(book.querySelectorAll<HTMLElement>(".brochure-page"));
       f.on("flip", (e) => setAt(e.data));
       f.on("changeOrientation", (e) => setWide(e.data === "landscape"));
-      f.on("changeState", (e) => setBusy(e.data !== "read"));
       setWide(f.getOrientation() === "landscape");
       flip.current = f;
       setReady(true);
@@ -118,21 +110,6 @@ export function BrochureBook() {
   }, [near, lang]);
 
   const last = PAGES - (wide ? 2 : 1); // the last page the book can open to
-
-  // every 3 seconds turn a page; after the last one go back to the cover. Not while someone is
-  // pointing at the book, touching it, turning a page, or when the section is off the screen.
-  useEffect(() => {
-    if (!ready || !inView || hover || busy) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setTimeout(() => {
-      if (Date.now() < held.current) return;
-      const f = flip.current;
-      if (!f) return;
-      if (f.getCurrentPageIndex() >= last) f.flip(0);
-      else f.flipNext();
-    }, AUTO_MS);
-    return () => window.clearTimeout(t);
-  }, [ready, inView, hover, busy, at, last]);
 
   const shown = !wide || at === 0 || at === PAGES - 1 ? `${at + 1}` : `${at + 1}–${Math.min(at + 2, PAGES)}`;
   const arrow =
@@ -176,9 +153,6 @@ export function BrochureBook() {
         <div
           className="group relative mx-auto mt-10 lg:mt-14"
           style={ready ? undefined : { minHeight: "clamp(360px, 60vw, 72vh)" }}
-          onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
-          onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
-          onPointerDown={() => (held.current = Date.now() + 8000)}
         >
           {/* closed book: the cover sits alone on the right, so slide it to the middle; it slides back as it opens */}
           <div
