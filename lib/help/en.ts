@@ -97,7 +97,6 @@ export const en: Manual = {
             ["Split the bill equally by guest", "—", "✓", "✓", "✓"],
             ["Stock and dish costing", "—", "✓", "✓", "✓"],
             ["Staff attendance and salary slips", "—", "✓", "✓", "✓"],
-            ["Insights (live summary on home)", "—", "✓", "✓", "✓"],
             ["Activity log (who did what)", "—", "✓", "✓", "✓"],
             ["Guest book, feedback, WhatsApp campaigns", "—", "✓", "✓", "✓"],
             ["Discount coupons for guests", "—", "✓", "✓", "✓"],

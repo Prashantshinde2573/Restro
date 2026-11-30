@@ -19,7 +19,7 @@ export const plans: Plan[] = [
     yearly: 19990,
     blurb: "For a busy restaurant that wants fewer leaks.",
     outlets: "1 outlet · unlimited staff",
-    features: ["Everything in Starter", "Split the bill equally by guest", "Stock and dish costing", "Staff attendance and salary slips", "Insights", "Activity log (who did what)", "Guest book and feedback", "WhatsApp campaigns", "Discount coupons for guests", "Stamp card for regulars", "Festival posters with your name and logo"],
+    features: ["Everything in Starter", "Split the bill equally by guest", "Stock and dish costing", "Staff attendance and salary slips", "Activity log (who did what)", "Guest book and feedback", "WhatsApp campaigns", "Discount coupons for guests", "Stamp card for regulars", "Festival posters with your name and logo"],
     highlight: true,
   },
   {
@@ -29,7 +29,7 @@ export const plans: Plan[] = [
     yearly: 29990,
     blurb: "For owners who want the numbers to run themselves.",
     outlets: "Up to 3 outlets, same price",
-    features: ["Everything in Growth", "WhatsApp API: bills and offers sent from your own number", "Voice ordering", "Prep forecast", "Leak guard alerts", "Menu engineering"],
+    features: ["Everything in Growth", "WhatsApp API: bills and offers sent from your own number", "Voice ordering", "Prep forecast", "Insights and Leak guard", "Menu engineering"],
   },
   {
     id: "chain",
