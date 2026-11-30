@@ -7,7 +7,8 @@ import { HelpChat } from "@/components/site/chat";
 import { SiteMotion } from "@/components/site/motion";
 import { JsonLd } from "@/components/site/json-ld";
 import { SectionHead } from "@/components/site/head";
-import { Features, Only, Story, WhyRestropi } from "@/components/site/sections";
+import { Only, Story, WhyRestropi } from "@/components/site/sections";
+import { BrochureBook } from "@/components/site/brochure";
 import { ScanStory } from "@/components/site/scan-story";
 
 export default function Landing() {
@@ -21,7 +22,7 @@ export default function Landing() {
           <MadeFor />
           <ScanStory />
           <WhyRestropi />
-          <Features />
+          <BrochureBook />
           <Story />
           <Only />
 
