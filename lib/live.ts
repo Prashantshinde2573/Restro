@@ -798,6 +798,7 @@ function inThisOutlet<T extends { outletIds?: string[] }>(x: T): T {
 }
 /** Every dish of every outlet. */
 export const useAllMenu = () => menuStore.use();
+export const getAllMenu = () => menuStore.get();
 export const menuActions = {
   /** Sold out / back, in this dish's outlet. */
   setAvailable(id: string, on: boolean) {
@@ -865,6 +866,16 @@ export const menuActions = {
     if (!m) return;
     menuStore.set(menuStore.get().filter((x) => x.id !== id));
     logActivity("menu", `Deleted dish ${m.name}`, m.outletIds?.[0]);
+  },
+  /** Delete several dishes at once (one save, one activity line). Old bills keep their names. */
+  removeMany(ids: string[]) {
+    const drop = new Set(ids);
+    const gone = menuStore.get().filter((x) => drop.has(x.id));
+    if (!gone.length) return 0;
+    menuStore.set(menuStore.get().filter((x) => !drop.has(x.id)));
+    const names = gone.slice(0, 5).map((m) => m.name).join(", ") + (gone.length > 5 ? ` +${gone.length - 5} more` : "");
+    logActivity("menu", gone.length === 1 ? `Deleted dish ${gone[0].name}` : `Deleted ${gone.length} dishes: ${names}`, gone[0].outletIds?.[0]);
+    return gone.length;
   },
 };
 /** Is this dish the free dish of a stamp card? (warn before deleting it) */

@@ -339,6 +339,8 @@ export interface RecipeLine {
   stockId: string;
   /** per plate, in the stock item's unit (0.15 = 150 g when the unit is kg) */
   qty: number;
+  /** the unit it was typed in (g for a kg item): only for showing, `qty` stays in the stock unit */
+  unit?: string;
 }
 export interface StockLog {
   at: string; // ISO

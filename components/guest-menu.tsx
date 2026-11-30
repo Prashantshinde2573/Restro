@@ -622,7 +622,7 @@ export function DishRow({
           {sizes ? <span className="ml-1.5 text-[12.5px] font-medium text-muted">· {tx(lang, `${sizes} sizes`, `${sizes} साइज`)}</span> : null}
           {!readOnly && !sizes && m.options?.length ? <span className="ml-1.5 text-[11.5px] font-medium text-faint">· {tx(lang, "Customisable", "बदल करता येतात")}</span> : null}
         </span>
-        {m.desc && <span className="mt-0.5 line-clamp-1 block pl-5 text-[12.5px] leading-snug text-muted">{m.desc}</span>}
+        {m.desc && <span className="mt-0.5 line-clamp-2 block pl-5 text-[12.5px] leading-snug text-muted">{m.desc}</span>}
       </button>
       {photo ? (
         <div className="relative w-[92px] shrink-0 pb-3.5">

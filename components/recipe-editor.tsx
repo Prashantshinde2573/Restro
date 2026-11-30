@@ -8,6 +8,8 @@ import type { RecipeLine, StockItem } from "@/lib/types";
 import { inr } from "@/lib/format";
 import { recipeCost } from "@/lib/stock-forecast";
 import { Hint } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { recipeUnitFor, recipeUnits, toRecipeUnit, toStockUnit } from "@/lib/units";
 
 export function RecipeEditor({ value, onChange, stock, onUseCost }: { value: RecipeLine[]; onChange: (v: RecipeLine[]) => void; stock: StockItem[]; onUseCost?: (rs: number) => void }) {
   const unused = stock.filter((s) => !value.some((r) => r.stockId === s.id));
@@ -26,24 +28,14 @@ export function RecipeEditor({ value, onChange, stock, onUseCost }: { value: Rec
               <select
                 aria-label={L("Stock item")}
                 value={r.stockId}
-                onChange={(e) => set(i, { stockId: e.target.value })}
+                onChange={(e) => set(i, { stockId: e.target.value, unit: undefined })}
                 className="h-10 min-w-0 flex-1 rounded-[10px] bg-sunken/50 px-2.5 text-[14.5px] font-medium outline-none focus:ring-1 focus:ring-jade/40"
               >
                 {[...(it ? [it] : []), ...unused].map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
-              <div className="relative w-[110px] shrink-0">
-                <input
-                  aria-label={L("Per plate, {0}", it?.unit ?? "")}
-                  inputMode="decimal"
-                  value={Number.isFinite(r.qty) && r.qty ? String(r.qty) : ""}
-                  placeholder="0"
-                  onChange={(e) => set(i, { qty: Math.max(0, Number(e.target.value.replace(",", ".")) || 0) })}
-                  className="h-10 w-full rounded-[10px] bg-sunken/50 pl-3 pr-10 text-right text-[14.5px] tnum outline-none focus:ring-1 focus:ring-jade/40"
-                />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-muted">{it?.unit}</span>
-              </div>
+              <QtyInput line={r} stockUnit={it?.unit ?? ""} onChange={(patch) => set(i, patch)} />
               <button aria-label={L("Remove")} onClick={() => onChange(value.filter((_, j) => j !== i))} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sunken">
                 <X size={16} />
               </button>
@@ -66,4 +58,50 @@ export function RecipeEditor({ value, onChange, stock, onUseCost }: { value: Rec
   );
 }
 
-export const RecipeHint = () => <Hint align="left">{L("Per plate, in the stock item's unit (0.15 kg = 150 g). Each paid plate takes this off stock by itself.")}</Hint>;
+/** How much one plate takes, typed in g / kg (ml / L, pcs / dozen) whatever the stock item is kept in. */
+function QtyInput({ line, stockUnit, onChange }: { line: RecipeLine; stockUnit: string; onChange: (patch: Partial<RecipeLine>) => void }) {
+  const units = recipeUnits(stockUnit);
+  const unit = recipeUnitFor(stockUnit, line.unit, line.qty);
+  const shown = line.qty > 0 ? String(toRecipeUnit(line.qty, stockUnit, unit)) : "";
+  // what is being typed ("0." stays while typing); follows outside changes
+  const [text, setText] = useState(shown);
+  useEffect(() => {
+    if (Number(text.replace(",", ".")) !== toRecipeUnit(line.qty, stockUnit, unit)) setText(shown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line.qty, unit, stockUnit]);
+  return (
+    <div className="flex shrink-0 items-center rounded-[10px] bg-sunken/50 focus-within:ring-1 focus-within:ring-jade/40">
+      <input
+        aria-label={L("Per plate, {0}", unit)}
+        inputMode="decimal"
+        value={text}
+        placeholder="0"
+        onChange={(e) => {
+          const v = e.target.value.replace(",", ".").replace(/[^\d.]/g, "");
+          setText(v);
+          onChange({ qty: Math.max(0, toStockUnit(Number(v) || 0, stockUnit, unit)), unit });
+        }}
+        className="h-10 w-[72px] bg-transparent pl-3 pr-1 text-right text-[14.5px] tnum outline-none"
+      />
+      {units.length > 1 ? (
+        <select
+          aria-label={L("Unit")}
+          value={unit}
+          onChange={(e) => {
+            // same amount, other unit: 150 g ↔ 0.15 kg
+            const u = e.target.value;
+            onChange({ unit: u });
+            setText(line.qty > 0 ? String(toRecipeUnit(line.qty, stockUnit, u)) : "");
+          }}
+          className="h-10 rounded-r-[10px] bg-transparent pl-1 pr-2 text-[13px] font-semibold text-jade outline-none"
+        >
+          {units.map((u) => <option key={u.unit} value={u.unit}>{u.unit}</option>)}
+        </select>
+      ) : (
+        <span className="pr-3 text-[12px] text-muted">{stockUnit}</span>
+      )}
+    </div>
+  );
+}
+
+export const RecipeHint = () => <Hint align="left">{L("How much one plate takes. Pick g or kg (ml or L) as you like: stock is kept in its own unit. Each paid plate takes this off stock by itself.")}</Hint>;
