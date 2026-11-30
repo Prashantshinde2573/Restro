@@ -188,13 +188,13 @@ function Wave() {
 
 
 /* ---------------- Why Restropi: four reasons, photo cards with a soft blur under the words ---------------- */
-// Photos (free Unsplash photos) live in public/site/why/: kitchen by Yanhao Fang, payment and team by
-// Vitaly Gariev, guests by Chiranjeeb Mitra. Without a photo a card shows its colour.
-const reasons: { title: string; line: string; photo: string; tone: string; span: string; focus: string; zoom?: string }[] = [
-  { title: "Straight to the kitchen", line: "No lost KOT slips, even on a packed Sunday.", photo: "/site/why/kitchen.jpg", tone: "#3a2a1f", span: "lg:col-start-1 lg:row-start-1 lg:row-span-2", focus: "16% 96%", zoom: "auto 165%" },
-  { title: "Every rupee counted", line: "UPI, cash or card. The drawer matches at closing.", photo: "/site/why/payment.jpg", tone: "#24392f", span: "lg:col-start-2 lg:row-start-1", focus: "center 30%" },
-  { title: "Guests come back", line: "Coupons, WhatsApp offers and festival posters.", photo: "/site/why/guests.jpg", tone: "#3b2e24", span: "lg:col-start-2 lg:row-start-2", focus: "center 60%" },
-  { title: "Your team, your language", line: "Marathi, Hindi or English, on any phone.", photo: "/site/why/team.jpg", tone: "#23312b", span: "lg:col-start-3 lg:row-start-1 lg:row-span-2", focus: "66% center" },
+// Photos (free Unsplash photos) live in public/site/why/: kitchen by Vivek Doshi, team by Niza Yunos,
+// payment by Jay Gajjar, guests by Jelezniac Bianca. Without a photo a card shows its colour.
+const reasons: { title: string; line: string; photo: string; tone: string; span: string; focus: string }[] = [
+  { title: "Straight to the kitchen", line: "No lost KOT slips, even on a packed Sunday.", photo: "/site/why/kitchen.jpg", tone: "#3a2a1f", span: "lg:col-start-1 lg:row-start-1 lg:row-span-2", focus: "62% center" },
+  { title: "Your team, your language", line: "Marathi, Hindi or English, on any phone.", photo: "/site/why/team.jpg", tone: "#23312b", span: "lg:col-start-2 lg:row-start-1", focus: "center 96%" },
+  { title: "Every rupee counted", line: "Scan, pay by UPI. The drawer matches at closing.", photo: "/site/why/payment.jpg", tone: "#24392f", span: "lg:col-start-2 lg:row-start-2", focus: "center 45%" },
+  { title: "Guests come back", line: "Coupons, WhatsApp offers and festival posters.", photo: "/site/why/guests.jpg", tone: "#3b2e24", span: "lg:col-start-3 lg:row-start-1 lg:row-span-2", focus: "35% center" },
 ];
 
 export function WhyRestropi() {
@@ -207,7 +207,7 @@ export function WhyRestropi() {
             <article
               key={r.title}
               className={clsx("relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[22px] lg:min-h-0 lg:rounded-[26px]", r.span)}
-              style={{ backgroundColor: r.tone, backgroundImage: `url(${r.photo})`, backgroundPosition: r.focus, backgroundSize: r.zoom ?? "cover" }}
+              style={{ backgroundColor: r.tone, backgroundImage: `url(${r.photo})`, backgroundPosition: r.focus, backgroundSize: "cover" }}
             >
               {/* the photo blurs and darkens softly towards the bottom, where the words sit */}
               <div
