@@ -149,9 +149,10 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
 
   return (
     <div className="overflow-hidden rounded-group bg-surface">
-      <div className={clsx("relative bg-sunken", size === "status" && p.status ? "aspect-[9/16]" : "aspect-square")}>
+      <div className="relative bg-sunken">
+        {/* the poster in its own shape (square post, tall status, or whatever the design is) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {img ? <img src={img} alt={L(p.title)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[13px] text-muted">{fail ? L("Couldn't load the poster") : L("Loading…")}</div>}
+        {img ? <img src={img} alt={L(p.title)} className="block h-auto w-full" /> : <div className="flex aspect-square items-center justify-center text-[13px] text-muted">{fail ? L("Couldn't load the poster") : L("Loading…")}</div>}
       </div>
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">

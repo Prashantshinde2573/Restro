@@ -190,6 +190,23 @@ export async function ownerPosters(rid: string): Promise<OwnerPosters> {
   return { on, canOffer: canOffer(rest.plan), details: detailsOf(rest, a), current, past };
 }
 
+/** Every file of an occasion, including uploads that were never saved as a design. */
+export async function removeFolder(occasionId: string) {
+  const store = admin().storage.from(BUCKET);
+  let files = 0;
+  for (let i = 0; i < 10; i++) {
+    const { data, error } = await store.list(`o/${occasionId}`, { limit: 100 });
+    if (error) throw new Error(`list: ${error.message}`);
+    const paths = (data ?? []).filter((f) => f.id).map((f) => `o/${occasionId}/${f.name}`);
+    if (!paths.length) break;
+    const { error: rmErr } = await store.remove(paths);
+    if (rmErr) throw new Error(`remove: ${rmErr.message}`);
+    files += paths.length;
+    if (paths.length < 100) break;
+  }
+  return files;
+}
+
 /** Delete the images of occasions 8 days past their last day. The text record stays. */
 export async function clearExpired(today = todayIN()) {
   const db = admin();
@@ -197,12 +214,11 @@ export async function clearExpired(today = todayIN()) {
   let cleared = 0, files = 0;
   for (const o of occasions) {
     if (today < clearsOn(o.last_day)) continue;
-    const designs = must(await db.from("poster_designs").select("id, occasion_id, no, post_path, status_path").eq("occasion_id", o.id), "designs") as DesignRow[];
-    const paths = designs.flatMap((d) => [d.post_path, d.status_path].filter((p): p is string => !!p));
-    if (paths.length) {
-      const { error } = await db.storage.from(BUCKET).remove(paths);
-      if (error) { log("posters.clear_failed", { occasion: o.id, reason: error.message.slice(0, 120) }); continue; }
-      files += paths.length;
+    try {
+      files += await removeFolder(o.id);
+    } catch (e) {
+      log("posters.clear_failed", { occasion: o.id, reason: String((e as Error).message).slice(0, 120) });
+      continue;
     }
     await db.from("poster_designs").delete().eq("occasion_id", o.id);
     await db.from("poster_occasions").update({ cleared_at: new Date().toISOString() }).eq("id", o.id);

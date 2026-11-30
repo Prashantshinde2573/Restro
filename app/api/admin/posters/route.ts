@@ -10,6 +10,7 @@ import {
   eligible,
   publicUrl,
   restaurants,
+  removeFolder,
   runPosterJob,
   syncDeliveries,
   type DesignRow,
@@ -133,36 +134,80 @@ export async function POST(req: Request) {
       case "deleteOccasion": {
         const id = String(b.id ?? "");
         if (!UUID.test(id)) return json({ error: "Not found" }, 404);
-        const { data: ds } = await db.from("poster_designs").select("post_path, status_path").eq("occasion_id", id);
-        const paths = (ds ?? []).flatMap((d) => [d.post_path, d.status_path].filter(Boolean)) as string[];
-        if (paths.length) await db.storage.from(BUCKET).remove(paths);
+        await removeFolder(id);
         const { error } = await db.from("poster_occasions").delete().eq("id", id);
         if (error) throw new Error(error.message);
         return json({ ok: true });
       }
 
-      case "addDesign": {
+      case "uploadUrls": {
+        // the phone uploads the images straight to storage (big files never pass through here)
         const id = String(b.occasionId ?? "");
         if (!UUID.test(id)) return json({ error: "Not found" }, 404);
         const { data: o } = await db.from("poster_occasions").select("cleared_at").eq("id", id).maybeSingle();
         if (!o) return json({ error: "Not found" }, 404);
         if (o.cleared_at) return json({ error: "This one has expired" }, 409);
-        const { data: last } = await db.from("poster_designs").select("no").eq("occasion_id", id).order("no", { ascending: false }).limit(1);
-        const no = ((last?.[0]?.no as number | undefined) ?? 0) + 1;
-        if (no > 12) return json({ error: "Up to 12 designs" }, 400);
-        const base = `o/${id}/${no}-${rand()}`;
-        const post = await upload(`${base}-post`, b.post, MAX_IMG);
-        let status: string | null = null;
-        if (b.status) {
-          try { status = await upload(`${base}-status`, b.status, MAX_IMG); }
-          catch (e) { await db.storage.from(BUCKET).remove([post]); throw e; }
+        const n = Math.max(1, Math.min(12, Number(b.count) || 1));
+        const out: { path: string; token: string }[] = [];
+        for (let i = 0; i < n; i++) {
+          const path = `o/${id}/${rand()}.jpg`;
+          const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
+          if (error || !data) throw new Error(`upload link: ${error?.message ?? "none"}`);
+          out.push({ path, token: data.token });
         }
-        const { error } = await db.from("poster_designs").insert({ occasion_id: id, no, post_path: post, status_path: status });
-        if (error) {
-          await db.storage.from(BUCKET).remove([post, status].filter(Boolean) as string[]);
-          throw new Error(error.message);
+        return json({ ok: true, uploads: out });
+      }
+
+      case "addDesign": {
+        // after the upload: check the file is there, then save it as the next design (or as the status size of one)
+        const id = String(b.occasionId ?? "");
+        if (!UUID.test(id)) return json({ error: "Not found" }, 404);
+        const { data: o } = await db.from("poster_occasions").select("cleared_at").eq("id", id).maybeSingle();
+        if (!o) return json({ error: "Not found" }, 404);
+        if (o.cleared_at) return json({ error: "This one has expired" }, 409);
+        const path = String(b.path ?? "");
+        if (!new RegExp(`^o/${id}/[a-z0-9-]+\\.jpg$`).test(path)) return json({ error: "Upload the image again" }, 400);
+        const name = path.split("/").pop()!;
+        const { data: found } = await db.storage.from(BUCKET).list(`o/${id}`, { search: name, limit: 5 });
+        const file = (found ?? []).find((f) => f.name === name);
+        if (!file) return json({ error: "The image didn't upload. Try again." }, 400);
+        const size = Number((file.metadata as { size?: number } | null)?.size ?? 0);
+        if (size > MAX_IMG) {
+          await db.storage.from(BUCKET).remove([path]);
+          return json({ error: "The image is too large" }, 413);
         }
-        return json({ ok: true, no });
+        // the status size (9:16) of an existing design
+        if (typeof b.designId === "string" && UUID.test(b.designId)) {
+          const { data: d } = await db.from("poster_designs").select("status_path").eq("id", b.designId).eq("occasion_id", id).maybeSingle();
+          if (!d) return json({ error: "Not found" }, 404);
+          const { error } = await db.from("poster_designs").update({ status_path: path }).eq("id", b.designId);
+          if (error) throw new Error(error.message);
+          if (d.status_path) await db.storage.from(BUCKET).remove([d.status_path]);
+          return json({ ok: true });
+        }
+        for (let tries = 0; tries < 4; tries++) {
+          const { data: last } = await db.from("poster_designs").select("no").eq("occasion_id", id).order("no", { ascending: false }).limit(1);
+          const { count } = await db.from("poster_designs").select("id", { count: "exact", head: true }).eq("occasion_id", id);
+          if ((count ?? 0) >= 12) {
+            await db.storage.from(BUCKET).remove([path]);
+            return json({ error: "Up to 12 designs" }, 400);
+          }
+          const no = ((last?.[0]?.no as number | undefined) ?? 0) + 1;
+          const { error } = await db.from("poster_designs").insert({ occasion_id: id, no, post_path: path, status_path: null });
+          if (!error) return json({ ok: true, no });
+          if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+        }
+        throw new Error("busy, try again");
+      }
+
+      case "removeStatus": {
+        const id = String(b.id ?? "");
+        if (!UUID.test(id)) return json({ error: "Not found" }, 404);
+        const { data: d } = await db.from("poster_designs").select("status_path").eq("id", id).maybeSingle();
+        if (!d) return json({ error: "Not found" }, 404);
+        await db.from("poster_designs").update({ status_path: null }).eq("id", id);
+        if (d.status_path) await db.storage.from(BUCKET).remove([d.status_path]);
+        return json({ ok: true });
       }
 
       case "removeDesign": {
