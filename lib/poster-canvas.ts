@@ -1,12 +1,14 @@
 // Puts a restaurant's details on a festival design, on the phone (nothing is stored on the
-// server). The design keeps its bottom ~30% plain: the offer ribbon goes in the upper 10% of
-// that, the details strip (logo, name, phone, address) in the bottom 20%.
+// server). The design keeps its bottom ~30% plain. Over it goes a curved band in the design's own
+// colours (deep for dark designs, cream for light ones) with the logo, name, address and phone,
+// like a printed poster's footer; the offer (or greeting) sits on a gold ribbon above the curve.
 import type { PosterDetails, PosterOffer } from "./posters";
 
 const FONT = '"Instrument Sans Variable", "Instrument Sans Fallback", "Noto Sans Devanagari", system-ui, sans-serif';
-const INK = "#16201B";
-const MUTED = "#4B5751";
-const SAFFRON = "#E8590C";
+
+// lucide icons (24×24), drawn as lines
+const PHONE = "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z";
+const PIN = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -19,6 +21,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  r = Math.min(r, w / 2, h / 2);
   c.beginPath();
   c.moveTo(x + r, y);
   c.arcTo(x + w, y, x + w, y + h, r);
@@ -46,6 +49,65 @@ function clip(c: CanvasRenderingContext2D, text: string, width: number) {
   return t.trimEnd() + "…";
 }
 
+function icon(c: CanvasRenderingContext2D, path: string, x: number, y: number, size: number, color: string) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size / 24, size / 24);
+  c.strokeStyle = color;
+  c.lineWidth = 2.2;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.stroke(new Path2D(path));
+  c.restore();
+}
+
+type RGB = [number, number, number];
+const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
+const css = (c: RGB, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const lum = (c: RGB) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+
+/** The design's own colours: its average near the bottom and its strongest colour (the band is
+ *  made from both, so it belongs to the design). */
+function designColours(img: HTMLImageElement): { avg: RGB; accent: RGB } {
+  try {
+    const n = 32;
+    const s = document.createElement("canvas");
+    s.width = n;
+    s.height = n;
+    const x = s.getContext("2d", { willReadFrequently: true })!;
+    x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    let r = 0, g = 0, b = 0, cnt = 0, best: RGB = [120, 80, 40], score = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      const px: RGB = [d[i], d[i + 1], d[i + 2]];
+      const max = Math.max(...px), min = Math.min(...px);
+      const sat = max ? (max - min) / max : 0;
+      const sc = sat * (max / 255) * (max > 40 && max < 250 ? 1 : 0.3);
+      if (sc > score) { score = sc; best = px; }
+      if (i / 4 >= n * n * 0.62) { r += px[0]; g += px[1]; b += px[2]; cnt++; }
+    }
+    return { avg: [r / cnt, g / cnt, b / cnt].map(Math.round) as RGB, accent: best };
+  } catch {
+    return { avg: [60, 40, 30], accent: [150, 100, 40] };
+  }
+}
+
+/** A logo with see-through corners is a cut-out (shown whole on white); otherwise a photo (cropped round). */
+function isCutout(logo: HTMLImageElement): boolean {
+  try {
+    const s = document.createElement("canvas");
+    s.width = 16;
+    s.height = 16;
+    const x = s.getContext("2d", { willReadFrequently: true })!;
+    x.drawImage(logo, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data;
+    const a = (px: number, py: number) => d[(py * 16 + px) * 4 + 3];
+    return a(0, 0) < 200 || a(15, 0) < 200 || a(0, 15) < 200 || a(15, 15) < 200;
+  } catch {
+    return true;
+  }
+}
+
 export interface ComposeInput {
   design: string; // image link
   details: PosterDetails;
@@ -56,9 +118,10 @@ export interface ComposeInput {
 /** Draw the poster and give back the canvas (1080 wide; the design's own height). */
 export async function drawPoster({ design, details, offer, greeting }: ComposeInput): Promise<HTMLCanvasElement> {
   try {
-    await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`500 30px ${FONT}`)]);
+    await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`500 30px ${FONT}`), document.fonts.load(`600 30px ${FONT}`)]);
   } catch {}
   const img = await loadImage(design);
+  const logo = details.logo ? await loadImage(details.logo).catch(() => null) : null;
   const W = 1080;
   const H = Math.round((W * img.naturalHeight) / Math.max(1, img.naturalWidth));
   const cv = document.createElement("canvas");
@@ -67,85 +130,156 @@ export async function drawPoster({ design, details, offer, greeting }: ComposeIn
   const c = cv.getContext("2d")!;
   c.drawImage(img, 0, 0, W, H);
 
-  const unit = Math.min(W, H); // sizes follow the short side, so post and status look alike
-  const pad = Math.round(unit * 0.035);
+  const u = Math.min(W, H) / 1080; // sizes follow the short side, so post and status look alike
+  // a deep band in the design's own tone (like a printed poster's footer), cream text, gold lines
+  const { avg, accent } = designColours(img);
+  const tone = mix(avg, accent, 0.55);
+  const band: RGB = mix(tone, [10, 7, 5], lum(tone) > 0.5 ? 0.78 : 0.66);
+  const bandTop: RGB = mix(band, tone, 0.28);
+  const ink: RGB = [255, 246, 228];
+  const soft: RGB = [232, 218, 194];
+  const gold: RGB = [232, 194, 122];
 
-  // details strip: bottom 20%
-  const stripH = Math.round(Math.min(H * 0.2, unit * 0.24));
-  const sx = pad, sy = H - stripH - pad + Math.round(pad * 0.4), sw = W - pad * 2, sh = stripH - Math.round(pad * 0.4);
+  // the curved band
+  const bh = Math.round(245 * u);
+  const top = H - bh;
+  const lift = 70 * u;
+  const curve = () => {
+    c.beginPath();
+    c.moveTo(0, top - lift * 0.55);
+    c.bezierCurveTo(W * 0.32, top - lift * 1.6, W * 0.6, top + lift * 0.9, W, top - lift * 0.15);
+    c.lineTo(W, H);
+    c.lineTo(0, H);
+    c.closePath();
+  };
   c.save();
-  c.globalAlpha = 0.94;
-  c.fillStyle = "#FFFFFF";
-  roundRect(c, sx, sy, sw, sh, Math.round(sh * 0.18));
+  c.shadowColor = "rgba(0,0,0,0.28)";
+  c.shadowBlur = 36 * u;
+  c.shadowOffsetY = -6 * u;
+  curve();
+  const g = c.createLinearGradient(0, top - lift, 0, H);
+  g.addColorStop(0, css(bandTop));
+  g.addColorStop(1, css(band));
+  c.fillStyle = g;
   c.fill();
   c.restore();
+  // a thin gold line along the curve
+  c.save();
+  c.beginPath();
+  c.moveTo(0, top - lift * 0.55);
+  c.bezierCurveTo(W * 0.32, top - lift * 1.6, W * 0.6, top + lift * 0.9, W, top - lift * 0.15);
+  c.strokeStyle = css(gold, 0.95);
+  c.lineWidth = 3.5 * u;
+  c.stroke();
+  c.restore();
 
-  const inner = Math.round(sh * 0.14);
-  let tx = sx + inner;
-  // logo in a white round badge (works for any logo); no logo: the name only
-  if (details.logo) {
-    try {
-      const logo = await loadImage(details.logo);
-      const d = sh - inner * 2;
-      const cx = sx + inner + d / 2, cy = sy + sh / 2;
-      c.save();
-      c.beginPath();
-      c.arc(cx, cy, d / 2, 0, Math.PI * 2);
-      c.fillStyle = "#FFFFFF";
-      c.fill();
-      c.lineWidth = Math.max(2, d * 0.025);
-      c.strokeStyle = "rgba(22,32,27,0.12)";
-      c.stroke();
-      c.clip();
-      const k = Math.min((d * 0.78) / logo.naturalWidth, (d * 0.78) / logo.naturalHeight);
-      const lw = logo.naturalWidth * k, lh = logo.naturalHeight * k;
-      c.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
-      c.restore();
-      tx = sx + inner * 2 + d;
-    } catch {
-      /* logo didn't load: name only */
+  // content area inside the band
+  const px = 58 * u;
+  const cy = top + (H - top) * 0.52;
+  let tx = px;
+  if (logo) {
+    const d = 150 * u;
+    const lx = px + d / 2;
+    c.save();
+    c.beginPath();
+    c.arc(lx, cy, d / 2, 0, Math.PI * 2);
+    c.fillStyle = "#FFFFFF";
+    c.shadowColor = "rgba(0,0,0,0.25)";
+    c.shadowBlur = 14 * u;
+    c.fill();
+    c.restore();
+    c.save();
+    c.beginPath();
+    c.arc(lx, cy, d / 2, 0, Math.PI * 2);
+    c.clip();
+    if (isCutout(logo)) {
+      const k = Math.min((d * 0.74) / logo.naturalWidth, (d * 0.74) / logo.naturalHeight);
+      c.drawImage(logo, lx - (logo.naturalWidth * k) / 2, cy - (logo.naturalHeight * k) / 2, logo.naturalWidth * k, logo.naturalHeight * k);
+    } else {
+      const k = Math.max(d / logo.naturalWidth, d / logo.naturalHeight);
+      c.drawImage(logo, lx - (logo.naturalWidth * k) / 2, cy - (logo.naturalHeight * k) / 2, logo.naturalWidth * k, logo.naturalHeight * k);
     }
+    c.restore();
+    c.beginPath();
+    c.arc(lx, cy, d / 2 + 2 * u, 0, Math.PI * 2);
+    c.strokeStyle = css(gold);
+    c.lineWidth = 4 * u;
+    c.stroke();
+    tx = px + d + 34 * u;
   }
-  const tw = sx + sw - inner - tx;
-  const lines: { text: string; weight: number; max: number; color: string }[] = [];
-  if (details.name) lines.push({ text: details.name, weight: 700, max: Math.round(sh * 0.3), color: INK });
-  if (details.phone) lines.push({ text: details.phone, weight: 600, max: Math.round(sh * 0.19), color: INK });
-  if (details.address) lines.push({ text: details.address, weight: 500, max: Math.round(sh * 0.16), color: MUTED });
-  const sizes = lines.map((l) => {
-    const s = fit(c, l.text, l.weight, l.max, Math.round(l.max * 0.5), tw);
-    return s;
-  });
-  const gap = Math.round(sh * 0.05);
-  const total = sizes.reduce((a, s) => a + s * 1.15, 0) + gap * Math.max(0, lines.length - 1);
-  let y = sy + (sh - total) / 2;
-  c.textBaseline = "top";
+  const tw = W - px - tx;
+  c.textBaseline = "middle";
   c.textAlign = "left";
-  lines.forEach((l, i) => {
-    c.font = `${l.weight} ${sizes[i]}px ${FONT}`;
-    c.fillStyle = l.color;
-    c.fillText(clip(c, l.text, tw), tx, y + sizes[i] * 0.05);
-    y += sizes[i] * 1.15 + gap;
-  });
 
-  // ribbon just above the strip: the offer, else the greeting line
+  // name, then address (pin), then phone in an outlined pill
+  const rows: (() => number)[] = [];
+  const nameSize = details.name ? fit(c, details.name, 700, Math.round(58 * u), Math.round(30 * u), tw) : 0;
+  const addrSize = Math.round(27 * u);
+  const phoneSize = Math.round(29 * u);
+  const gap = 14 * u;
+  const heights = [details.name ? nameSize * 1.1 : 0, details.address ? addrSize * 1.3 : 0, details.phone ? phoneSize * 1.9 : 0].filter(Boolean);
+  let y = cy - (heights.reduce((a, b) => a + b, 0) + gap * (heights.length - 1)) / 2;
+  if (details.name) rows.push(() => {
+    c.font = `700 ${nameSize}px ${FONT}`;
+    c.fillStyle = css(ink);
+    c.fillText(clip(c, details.name, tw), tx, y + nameSize * 0.55);
+    return nameSize * 1.1;
+  });
+  if (details.address) rows.push(() => {
+    const ic = addrSize * 1.05;
+    icon(c, PIN, tx, y + (addrSize * 1.3 - ic) / 2, ic, css(gold));
+    c.font = `500 ${addrSize}px ${FONT}`;
+    c.fillStyle = css(soft);
+    c.fillText(clip(c, details.address, tw - ic - 12 * u), tx + ic + 12 * u, y + addrSize * 0.68);
+    return addrSize * 1.3;
+  });
+  if (details.phone) rows.push(() => {
+    const h = phoneSize * 1.9;
+    const ic = phoneSize * 0.95;
+    c.font = `600 ${phoneSize}px ${FONT}`;
+    const text = clip(c, details.phone, tw - ic - 60 * u);
+    const w = Math.min(tw, c.measureText(text).width + ic + 54 * u);
+    roundRect(c, tx, y, w, h, h / 2);
+    c.strokeStyle = css(gold);
+    c.lineWidth = 2.5 * u;
+    c.stroke();
+    icon(c, PHONE, tx + 18 * u, y + (h - ic) / 2, ic, css(gold));
+    c.fillStyle = css(ink);
+    c.fillText(text, tx + 18 * u + ic + 14 * u, y + h / 2 + phoneSize * 0.04);
+    return h;
+  });
+  for (const r of rows) y += r() + gap;
+
+  // above the curve: the offer on a gold ribbon, else the greeting
   const ribbon = offer?.text || greeting || "";
   if (ribbon) {
-    const rh = Math.round(Math.min(H * 0.08, unit * 0.085));
-    const ry = sy - rh - Math.round(pad * 0.5);
     const isOffer = !!offer?.text;
-    const size = fit(c, ribbon, 700, Math.round(rh * 0.5), Math.round(rh * 0.3), sw - rh);
-    const rw = Math.min(sw, c.measureText(ribbon).width + rh * 1.1);
+    const rh = Math.round(76 * u);
+    const maxW = W - 2 * px;
+    const size = fit(c, ribbon, 700, Math.round(36 * u), Math.round(22 * u), maxW - rh);
+    const rw = Math.min(maxW, c.measureText(ribbon).width + rh * 1.2);
     const rx = (W - rw) / 2;
+    const ry = top - lift * 1.15 - rh - 18 * u;
     c.save();
-    c.fillStyle = isOffer ? SAFFRON : "rgba(22,32,27,0.82)";
+    c.shadowColor = "rgba(0,0,0,0.3)";
+    c.shadowBlur = 18 * u;
+    c.shadowOffsetY = 4 * u;
     roundRect(c, rx, ry, rw, rh, rh / 2);
+    if (isOffer) {
+      const gg = c.createLinearGradient(0, ry, 0, ry + rh);
+      gg.addColorStop(0, "#F8DE9C");
+      gg.addColorStop(1, "#D9A03E");
+      c.fillStyle = gg;
+    } else {
+      c.fillStyle = css(band, 0.88);
+    }
     c.fill();
-    c.fillStyle = "#FFFFFF";
+    c.restore();
+    c.fillStyle = isOffer ? "#3A2508" : css(ink);
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = `700 ${size}px ${FONT}`;
     c.fillText(clip(c, ribbon, rw - rh * 0.6), W / 2, ry + rh / 2 + size * 0.04);
-    c.restore();
   }
   return cv;
 }
