@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
-import { IconArrow, IconBill, IconForecast, IconGuests, IconKitchen, IconPulse, IconShield, IconSplit, IconStock, IconTable, IconVoice } from "./icons";
+import { IconArrow, IconBill, IconForecast, IconGuests, IconKitchen, IconPoster, IconPulse, IconShield, IconSplit, IconStock, IconTable, IconVoice } from "./icons";
 import { PulseNote } from "./mockups";
 import { SectionHead } from "./head";
 import { Swipe } from "./swipe";
@@ -342,6 +342,7 @@ const only: { icon: Icon; t: string; d: string }[] = [
   { icon: IconSplit, t: "Every group pays its own bill", d: "Strangers sharing a table get separate bills, and each group pays by UPI from the table QR. No calculator at the counter." },
   { icon: IconForecast, t: "Know tomorrow's prep today", d: "A prep list for tomorrow, based on what sold on the same day in the last four weeks." },
   { icon: IconShield, t: "Leak guard", d: "Flags cancelled orders and discounts every week, and shows who made them." },
+  { icon: IconPoster, t: "Festival posters, ready to share", d: "Before every festival, a greeting poster with your name, logo and phone, and your offer on it. One tap to WhatsApp." },
 ];
 
 function TiltCard({ className, children }: { className?: string; children: ReactNode }) {
@@ -363,7 +364,7 @@ export function Only() {
       <div className="relative isolate overflow-hidden rounded-[30px] bg-[#0a0a0a] py-14 text-canvas sm:rounded-[40px] lg:py-24">
         <div className="relative mx-auto max-w-[1240px] px-5 lg:px-8">
           <SectionHead dark eyebrow="Only in Restropi" title="Things your current software *doesn't* do." />
-          <Swipe dark className="mt-8 lg:mt-12" item="w-[84%] sm:w-[46%]" grid="lg:grid lg:grid-cols-6 lg:gap-4" spans={["lg:col-span-4", ...only.slice(1).map(() => "lg:col-span-2")]}>
+          <Swipe dark className="mt-8 lg:mt-12" item="w-[84%] sm:w-[46%]" grid="lg:grid lg:grid-cols-6 lg:gap-4" spans={["lg:col-span-4", "lg:col-span-2", ...only.slice(2).map(() => (only.length - 2 === 4 ? "lg:col-span-3" : "lg:col-span-2"))]}>
             <TiltCard className="h-full">
               <div className="grid h-full gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div style={{ transform: "translateZ(30px)" }}>
