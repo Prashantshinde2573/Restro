@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { Bike, Check, ChefHat, Clock3, CookingPot, Gift, HandPlatter, QrCode, ShoppingBag, Ticket, UtensilsCrossed, Wallet } from "lucide-react";
 import type { Order } from "@/lib/types";
 import { inr, minutesSince, clock } from "@/lib/format";
-import { methodLabel, payingOnline } from "@/lib/live";
+import { methodLabel, orderActions, payingOnline, readyToServe } from "@/lib/live";
 
 const STAGE_LABEL: Record<string, string> = { new: "New", accepted: "Accepted", preparing: "Cooking", ready: "Ready", served: "Served", paid: "Paid", cancelled: "Cancelled" };
 const TONE: Record<string, { bar: string; chip: string }> = {
@@ -33,6 +33,27 @@ function dishLine(o: Order) {
   const todo = o.lines.filter((l) => !l.done);
   const ls = (todo.length ? todo : o.lines).slice().sort((a, b) => Number(!!b.addOn) - Number(!!a.addOn));
   return ls.map((l) => `${l.qty}× ${l.name}`).join(", ");
+}
+
+/** Dishes the kitchen finished ahead of the rest: name them, and serve them in one tap. */
+function ReadyRow({ o, small }: { o: Order; small?: boolean }) {
+  const ready = readyToServe(o);
+  if (!ready.length) return null;
+  const what = ready.map((l) => `${l.qty}× ${l.name}`).join(", ");
+  return (
+    <div className={clsx("flex items-center gap-2 rounded-[10px] bg-jade-soft text-jade-deep", small ? "mt-1 px-2 py-1" : "mt-2 px-2.5 py-1.5")}>
+      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-jade" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-[12.5px]" title={what}>
+        <b className="font-semibold">{L("Ready")}</b> · {what}
+      </span>
+      <button
+        onClick={(e) => { e.stopPropagation(); orderActions.serveLines(o.id); }}
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-jade px-2.5 text-[12px] font-semibold text-white transition hover:bg-jade-deep active:scale-[.97]"
+      >
+        <HandPlatter size={13} /> {L("Served")}
+      </button>
+    </div>
+  );
 }
 
 /** Inside a grouped card the button is small: "Accept & send to kitchen" → "Accept". */
@@ -75,6 +96,7 @@ function Flags({ o, action }: { o: Order; action?: Step }) {
   return (
     <>
       {payingOnline(o) && live && <span className={clsx(pill, "bg-jade-soft text-jade-deep")}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-jade" /> {L("Paying online…")}</span>}
+      {live && o.cancelRequest && <span className={clsx(pill, "bg-rose text-white")}>{L("Cancel?")}</span>}
       {live && o.lines.some((l) => l.addOn && !l.done) && <span className={clsx(pill, "bg-saffron text-white")}>{L("+ Add-on")}</span>}
       {o.status === "new" && o.channel === "qr" && !action && !payingOnline(o) && <span className={clsx(pill, "bg-saffron-soft text-saffron")}>{L("Waiting to be accepted")}</span>}
       {o.status === "cancelled" && o.cancelledBy === "guest" && <span className={clsx(pill, "bg-rose-soft text-rose")}>{L("Cancelled by guest")}</span>}
@@ -145,6 +167,7 @@ export function OrderCard({
       <p className="mt-1.5 truncate text-[13px] text-muted" title={dishLine(o)}>
         <span className="font-medium text-ink">{items} {L("item")}{items === 1 ? "" : "s"}</span> · {dishLine(o)}
       </p>
+      <ReadyRow o={o} />
       {/* stage · flags · time · next step */}
       <div className="mt-2 flex items-center gap-1.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
@@ -213,11 +236,14 @@ export function BillGroupCard({
           const step = actionOf(o);
           const own = step && !isBillStep(step) ? step : null;
           return (
-            <div key={o.id} role="button" tabIndex={0} onClick={() => onOpen(o)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(o); }} className="flex cursor-pointer items-center gap-2 px-2.5 py-2">
-              <span className="shrink-0 text-[12px] font-semibold text-faint tnum">#{o.number || "—"}</span>
-              <span className="min-w-0 flex-1 truncate text-[13px]">{dishLine(o)}</span>
-              <span className={clsx(pill, "shrink-0", t.chip)}>{o.payClaim && live ? L("Paid?") : L(STAGE_LABEL[o.status])}</span>
-              {own && <StepButton a={own} small />}
+            <div key={o.id} role="button" tabIndex={0} onClick={() => onOpen(o)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(o); }} className="cursor-pointer px-2.5 py-2">
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-[12px] font-semibold text-faint tnum">#{o.number || "—"}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px]">{dishLine(o)}</span>
+                <span className={clsx(pill, "shrink-0", t.chip)}>{o.payClaim && live ? L("Paid?") : L(STAGE_LABEL[o.status])}</span>
+                {own && <StepButton a={own} small />}
+              </div>
+              <ReadyRow o={o} small />
             </div>
           );
         })}

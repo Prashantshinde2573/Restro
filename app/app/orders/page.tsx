@@ -17,9 +17,10 @@ import { printReceipt } from "@/components/receipt";
 import { PaymentSplit, paidSum } from "@/components/payment-split";
 import { useToast } from "@/components/toast";
 import { orderWhere, tableActions, useTables } from "@/lib/tables";
-import { billDiscounts, billOf, billOrdersOf, counterPref, methodLabel, payingOnline, orderActions, paymentsText, pendingClaims, useCan, useCanConfirm, useCurrentOutlet, useMe, useMenu, useOutletOrders, useSettings } from "@/lib/live";
+import { billDiscounts, billOf, billOrdersOf, counterPref, readyToServe, methodLabel, payingOnline, orderActions, paymentsText, pendingClaims, useCan, useCanConfirm, useCurrentOutlet, useMe, useMenu, useOutletOrders, useSettings } from "@/lib/live";
 import { closeBill, confirmPayment, markUnpaid, partyOpenOrders, rejectPayment } from "@/lib/billing";
 import { PasswordCheck } from "@/components/password-check";
+import { CancelPanel, CancelRequestBanner } from "@/components/cancel-panel";
 import { isOwner } from "@/lib/access";
 import { clock, inr, orderTotal, timeAgo } from "@/lib/format";
 import type { Order, OrderStatus, Payment } from "@/lib/types";
@@ -37,7 +38,7 @@ export default function OrdersPage() {
   const me = useMe();
   const settings = useSettings();
   const outlet = useCurrentOutlet();
-  const [cancelAsk, setCancelAsk] = useState<string | null>(null);
+  const [cancelOf, setCancelOf] = useState<{ id: string; idx?: number } | null>(null);
   const myName = me ? (me.role === "owner" ? `${me.name} (Owner)` : me.name) : "Staff";
   const tables = useTables();
   const sel = list.find((o) => o.id === selId) ?? null;
@@ -45,6 +46,9 @@ export default function OrdersPage() {
   const canEditPay = useCan("editPayment");
   const canCharge = useCan("charge");
   const canCancel = useCan("refund");
+  /** open, nothing paid yet, no cancel already waiting for an OK */
+  const cancellable = (o: Order) =>
+    o.status !== "paid" && o.status !== "cancelled" && !o.payClaim && !o.gateway && !(o.prepaid?.length) && !o.cancelRequest;
   const owner = isOwner(me);
   const [unpayAsk, setUnpayAsk] = useState<Order | null>(null);
   const claims = pendingClaims(list);
@@ -60,7 +64,7 @@ export default function OrdersPage() {
 
   const isOnline = (o: Order) => ["whatsapp", "swiggy", "zomato", "qr"].includes(o.channel);
   const match = (o: Order, f: Filter) =>
-    f === "open" ? !["paid", "cancelled"].includes(o.status) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
+    f === "open" ? !["paid", "cancelled"].includes(o.status) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" || readyToServe(o).length > 0 : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
   const shown = useMemo(
     () => list.filter((o) => match(o, filter)).sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || b.number - a.number),
     [list, filter],
@@ -248,6 +252,14 @@ export default function OrdersPage() {
                 <ClaimCheck claimId={sel.payClaim.id} />
               </div>
             )}
+            {sel.cancelRequest && sel.status !== "paid" && sel.status !== "cancelled" && (
+              <CancelRequestBanner order={sel} canAnswer={canCancel} by={myName} onDone={(m) => toast(m)} />
+            )}
+            {sel.status === "cancelled" && (sel.cancelledName || sel.cancelReason) && (
+              <p className="rounded-ctl bg-rose-soft px-3 py-2 text-[13.5px] text-rose">
+                {L("Cancelled")}{sel.cancelledName ? ` · ${sel.cancelledName}` : ""}{sel.cancelReason ? ` · ${L(sel.cancelReason)}` : ""}
+              </p>
+            )}
             {sel.payPreference && sel.status !== "paid" && !sel.payClaim && (
               <div className="rounded-ctl bg-sky-soft px-3 py-2 text-[13.5px] text-sky">
                 {sel.payPreference === "online"
@@ -260,18 +272,48 @@ export default function OrdersPage() {
             <div className="overflow-hidden rounded-group bg-surface">
               {sel.lines.map((l, i) => {
                 const m = menu.find((x) => x.id === l.itemId);
+                const cancelling = cancelOf?.id === sel.id && cancelOf.idx === i;
                 return (
-                  <div key={i} className="flex items-center gap-3 border-b border-line/70 px-4 py-3 last:border-0">
+                  <div key={i} className="border-b border-line/70 last:border-0">
+                  <div className="flex items-center gap-3 px-4 py-3">
                     {m && <DietMark diet={m.diet} />}
                     <div className="min-w-0 flex-1">
                       <div className="text-[15px]"><b className="tnum">{l.qty}×</b> {l.name}</div>
                       {l.note && <div className="text-[12.5px] text-saffron">{L(l.note)}</div>}
                     </div>
-                    {l.done && <span className="text-[12px] font-medium text-jade">{L("Done")}</span>}
+                    {l.servedAt ? (
+                      <span className="text-[12px] font-medium text-muted">{L("Served")}</span>
+                    ) : l.readyAt && l.done && (sel.status === "accepted" || sel.status === "preparing" || (sel.status === "paid" && (sel.kitchenStatus === "accepted" || sel.kitchenStatus === "preparing"))) ? (
+                      <button onClick={() => { orderActions.serveLines(sel.id, i); toast(L("{0} served", l.name)); }} className="inline-flex h-7 items-center gap-1 rounded-[8px] bg-jade px-2.5 text-[12px] font-semibold text-white hover:bg-jade-deep">
+                        {L("Ready · Serve")}
+                      </button>
+                    ) : l.done ? (
+                      <span className="text-[12px] font-medium text-jade">{L("Done")}</span>
+                    ) : null}
                     <span className="w-16 text-right text-[14px] tnum">{inr(l.qty * l.price)}</span>
+                    {cancellable(sel) && !l.servedAt && (
+                      <button onClick={() => setCancelOf(cancelling ? null : { id: sel.id, idx: i })} aria-label={L("Cancel {0}", l.name)} title={L("Cancel this dish")} className={clsx("-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition", cancelling ? "bg-rose-soft text-rose" : "text-faint hover:bg-rose-soft hover:text-rose")}>
+                        <XCircle size={17} />
+                      </button>
+                    )}
+                  </div>
+                  {cancelling && (
+                    <div className="px-3 pb-3">
+                      <CancelPanel order={sel} idx={i} by={myName} onClose={() => setCancelOf(null)} onDone={(m) => { setCancelOf(null); toast(m); }} />
+                    </div>
+                  )}
                   </div>
                 );
               })}
+              {(sel.cancelledLines ?? []).map((l, i) => (
+                <div key={`x${i}`} className="flex items-center gap-3 border-t border-line/70 px-4 py-2.5 text-muted">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14px] line-through decoration-rose/60"><b className="tnum">{l.qty}×</b> {l.name}</div>
+                    <div className="text-[12px]">{L("Cancelled")} · {l.by}{l.approvedBy ? ` · ${L("OK by {0}", l.approvedBy)}` : ""}{l.reason ? ` · ${L(l.reason)}` : ""}</div>
+                  </div>
+                  <span className="w-16 text-right text-[13px] line-through tnum">{inr(l.qty * l.price)}</span>
+                </div>
+              ))}
               {(() => {
                 const bill = billOrdersOf(sel, list);
                 const offs = billDiscounts(bill);
@@ -347,15 +389,13 @@ export default function OrdersPage() {
                 }}
               >
                 <Printer size={16} /> {L("Print bill")}</Button>
-              {sel.status !== "paid" && sel.status !== "cancelled" && (sel.status === "new" || canCancel) && (
-                cancelAsk === sel.id ? (
-                  <Button variant="danger" onClick={() => { orderActions.setStatus(sel.id, "cancelled"); setCancelAsk(null); toast(L("#{0} cancelled", sel.number)); }}>
-                    <XCircle size={16} /> {L("Yes, cancel")}</Button>
-                ) : (
-                  <Button variant="plain" onClick={() => setCancelAsk(sel.id)}><XCircle size={16} /> {L("Cancel order")}</Button>
-                )
+              {cancellable(sel) && (
+                <Button variant="plain" onClick={() => setCancelOf(cancelOf?.id === sel.id && cancelOf.idx === undefined ? null : { id: sel.id })}><XCircle size={16} /> {L("Cancel order")}</Button>
               )}
             </div>
+            {cancelOf?.id === sel.id && cancelOf.idx === undefined && (
+              <CancelPanel order={sel} by={myName} onClose={() => setCancelOf(null)} onDone={(m) => { setCancelOf(null); toast(m); }} />
+            )}
           </div>
         )}
       </Sheet>

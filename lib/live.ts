@@ -11,7 +11,7 @@ import { getCloud, guestAddOn, guestCancelOrder, guestUpsert, isConnected } from
 export { cloudConfigured };
 import { liveStamps, mayAct, programOf, stampProblem } from "./stamps";
 import { canConfirmPay, featureState, hasPerm, inOutlet, isMixed, outletKinds, type Feature, type FeatureState, type Member, type Perm } from "./access";
-import type { Account, ActivityEntry, BillDiscount, Category, Customer, Feedback, MenuItem, Order, OrderLine, OrderStatus, Outlet, OutletSettings, PayClaim, Payment, PayMethod, StockItem, StockLog, Coupon } from "./types";
+import type { Account, ActivityEntry, BillDiscount, CancelRequest, CancelledLine, Category, Customer, Feedback, MenuItem, Order, OrderLine, OrderStatus, Outlet, OutletSettings, PayClaim, Payment, PayMethod, StockItem, StockLog, Coupon } from "./types";
 
 export { hydrateStores };
 /* ---------------- account, outlets, members, who is signed in ---------------- */
@@ -233,6 +233,12 @@ export const payingOnline = (o: Pick<Order, "status" | "payPreference" | "create
 /** How the kitchen sees an order: one paid before its food was ready is still at its kitchen stage. */
 export const inKitchen = <O extends Pick<Order, "status" | "kitchenStatus">>(o: O): O =>
   o.status === "paid" && o.kitchenStatus ? { ...o, status: o.kitchenStatus } : o;
+/** Dishes ticked ready in the kitchen, still to go to the table, while the rest of the order cooks. */
+export const readyToServe = (o: Pick<Order, "status" | "kitchenStatus" | "lines">) => {
+  const st = inKitchen(o).status;
+  if (st !== "accepted" && st !== "preparing") return [];
+  return o.lines.map((l, idx) => ({ ...l, idx })).filter((l) => l.done && l.readyAt && !l.servedAt);
+};
 export const toAccept = (o: Pick<Order, "status" | "payPreference" | "createdAt" | "gateway">) => o.status === "new" && !payingOnline(o);
 export const paymentsText = (p?: Payment[]) => (p?.length ? p.map((x) => `${methodLabel[x.method]} ₹${x.amount.toLocaleString("en-IN")}`).join(" + ") : "—");
 
@@ -320,6 +326,38 @@ export function billOrdersOf(o: Order, all: Order[]): Order[] {
 /** A bill's discounts (on any of its orders). */
 export const billDiscounts = (list: Pick<Order, "discounts">[]) => list.flatMap((o) => o.discounts ?? []);
 export const discountTotal = (list: Pick<Order, "discounts">[]) => billDiscounts(list).reduce((s, d) => s + d.amount, 0);
+
+/** Who may cancel without asking: anyone while the order is still new, else a person with "Cancel orders and dishes". */
+export const mayCancelNow = (m: Member | null | undefined, o: Pick<Order, "status">) => o.status === "new" || hasPerm(m, "refund");
+
+/** Take `qty` of dish `idx` off the order (or the whole order when no dish is given). */
+function applyCancel(id: string, idx: number | undefined, qty: number | undefined, by: string, reason?: string, approvedBy?: string) {
+  const o = orderStore.get().find((x) => x.id === id);
+  if (!o) return;
+  const at = new Date().toISOString();
+  const who = approvedBy && approvedBy !== by ? ` · OK by ${approvedBy}` : "";
+  const why = reason ? ` · ${reason}` : "";
+  const whole = idx === undefined || (o.lines.length === 1 && (qty ?? o.lines[0].qty) >= o.lines[0].qty);
+  if (whole) {
+    patchOrder(id, (x) => {
+      const y: Order = { ...x, status: "cancelled", cancelledAt: at, cancelledName: by, ...(reason ? { cancelReason: reason } : {}) };
+      delete y.cancelRequest;
+      return y;
+    });
+    logActivity("order", `Cancelled order #${o.number || "new"} · ${where(o)} · by ${by}${why}${who}`, o.outletId);
+    return;
+  }
+  const l = o.lines[idx!];
+  const n = Math.max(1, Math.min(l.qty, qty ?? l.qty));
+  const gone: CancelledLine = { ...l, qty: n, cancelledAt: at, by, ...(reason ? { reason } : {}), ...(approvedBy && approvedBy !== by ? { approvedBy } : {}) };
+  patchOrder(id, (x) => {
+    const lines = x.lines.flatMap((y, i) => (i !== idx ? [y] : y.qty > n ? [{ ...y, qty: y.qty - n }] : []));
+    const y: Order = { ...x, lines, cancelledLines: [...(x.cancelledLines ?? []), gone] };
+    delete y.cancelRequest;
+    return y;
+  });
+  logActivity("order", `Cancelled ${n}× ${l.name} from order #${o.number || "new"} · ${where(o)} · by ${by}${why}${who}`, o.outletId);
+}
 
 export const orderActions = {
   add(o: Omit<Order, "id" | "number">): Order {
@@ -415,8 +453,83 @@ export const orderActions = {
     if (o && o.status !== status && (status === "accepted" || status === "cancelled"))
       logActivity("order", `${status === "accepted" ? "Accepted" : "Cancelled"} order #${o.number || "new"} · ${where(o)}`, o.outletId);
   },
+  /**
+   * Cancel the whole order, or `qty` of one dish (line `idx`). A person the owner trusts with cancels
+   * ("Cancel orders and dishes") does it at once, and so does anyone while the order is still new;
+   * everyone else's cancel waits for their OK. Returns "done", "asked" or why not.
+   */
+  cancel(id: string, opts: { idx?: number; qty?: number; reason?: string; by: string }): "done" | "asked" | string {
+    const o = orderStore.get().find((x) => x.id === id);
+    if (!o || o.status === "paid" || o.status === "cancelled") return "This order is closed";
+    if (o.payClaim) return "A payment is waiting to be confirmed";
+    if (o.gateway || o.prepaid?.length) return "Paid online · ask the owner to refund it";
+    if (opts.idx !== undefined && !o.lines[opts.idx]) return "Dish not found";
+    const now = mayCancelNow(currentMember(), o);
+    if (!now) {
+      const l = opts.idx !== undefined ? o.lines[opts.idx] : undefined;
+      const req: CancelRequest = {
+        id: `cr${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+        by: opts.by,
+        at: new Date().toISOString(),
+        ...(opts.reason ? { reason: opts.reason } : {}),
+        ...(l ? { line: { idx: opts.idx!, itemId: l.itemId, name: l.name, qty: Math.max(1, Math.min(l.qty, opts.qty ?? l.qty)) } } : {}),
+      };
+      patchOrder(id, (x) => ({ ...x, cancelRequest: req }));
+      logActivity("order", `${opts.by} asked to cancel ${l ? `${req.line!.qty}× ${l.name} from ` : ""}order #${o.number || "new"} · ${where(o)}${opts.reason ? ` · ${opts.reason}` : ""}`, o.outletId);
+      return "asked";
+    }
+    applyCancel(id, opts.idx, opts.qty, opts.by, opts.reason);
+    return "done";
+  },
+  /** The owner (or a trusted member) says yes or no to someone's cancel request. */
+  answerCancel(id: string, yes: boolean, by: string): string | null {
+    const o = orderStore.get().find((x) => x.id === id);
+    const r = o?.cancelRequest;
+    if (!o || !r) return "Already answered";
+    if (!yes || o.status === "paid" || o.status === "cancelled") {
+      patchOrder(id, (x) => {
+        const y = { ...x };
+        delete y.cancelRequest;
+        return y;
+      });
+      if (!yes) logActivity("order", `${by} kept ${r.line ? `${r.line.qty}× ${r.line.name} on ` : ""}order #${o.number || "new"} · ${where(o)} (${r.by} asked to cancel)`, o.outletId);
+      return null;
+    }
+    let idx: number | undefined;
+    if (r.line) {
+      // the dish may have moved (another dish cancelled meanwhile): find it again
+      idx = o.lines[r.line.idx]?.itemId === r.line.itemId ? r.line.idx : o.lines.findIndex((l) => l.itemId === r.line!.itemId);
+      if (idx < 0) {
+        patchOrder(id, (x) => {
+          const y = { ...x };
+          delete y.cancelRequest;
+          return y;
+        });
+        return "That dish isn't on the order any more";
+      }
+    }
+    applyCancel(id, idx, r.line?.qty, r.by, r.reason, by);
+    return null;
+  },
+  /** The kitchen ticks one dish ready (or takes the tick back). A dish already served stays as it is. */
   toggleLine(id: string, idx: number) {
-    patchOrder(id, (o) => ({ ...o, lines: o.lines.map((l, i) => (i === idx ? { ...l, done: !l.done } : l)) }));
+    patchOrder(id, (o) => ({
+      ...o,
+      lines: o.lines.map((l, i) => {
+        if (i !== idx || l.servedAt) return l;
+        if (l.done) {
+          const back = { ...l, done: false };
+          delete back.readyAt;
+          return back;
+        }
+        return { ...l, done: true, readyAt: new Date().toISOString() };
+      }),
+    }));
+  },
+  /** Dishes the kitchen ticked ready went to the table before the rest of the order (all of them, or one). */
+  serveLines(id: string, idx?: number) {
+    const at = new Date().toISOString();
+    patchOrder(id, (o) => ({ ...o, lines: o.lines.map((l, i) => ((idx === undefined || i === idx) && l.readyAt && !l.servedAt ? { ...l, servedAt: at } : l)) }));
   },
   /** A party moved table (or joined another party): its orders follow it. */
   moveParty(fromTableId: string, fromPartyId: string, to: { tableId: string; tableName: string; partyId: string }) {

@@ -2,7 +2,7 @@
 
 import { L } from "@/lib/i18n";
 import clsx from "clsx";
-import { Banknote, CheckCircle2, Clock3, CreditCard, FileText, MessageCircle, QrCode, Users, Minus, Plus, Percent, Layers, Ticket, X, Stamp as StampIcon } from "lucide-react";
+import { Banknote, CheckCircle2, Printer, Clock3, CreditCard, FileText, MessageCircle, QrCode, Users, Minus, Plus, Percent, Layers, Ticket, X, Stamp as StampIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Sheet, inputCls, Pill } from "./ui";
 import { ScanQr } from "./qr";
@@ -363,6 +363,22 @@ export function Checkout({
               <span className="text-[15px] text-muted">{L("Amount due")}</span>
               <span className="text-[34px] font-semibold tracking-tight tnum">{inr(t.total)}</span>
             </div>
+            {/* take the bill to the table first: printed with a UPI QR for this exact amount; mark it paid after */}
+            <button
+              type="button"
+              onClick={() => {
+                const ok = printReceipt({
+                  by: me?.name, customer: guestName.trim() || undefined, settings, outletName: outlet.name, label, billNo,
+                  lines: lines?.length ? lines : [{ name: "Food & drinks", qty: 1, price: subtotal }],
+                  totals: t, discounts, payments: prepaid ?? [],
+                });
+                if (!ok) toast(L("Allow pop-ups for this site to print"));
+                else toast(upi ? L("Bill printed with a QR for {0}. Mark it paid once the money is in.", inr(t.total - prepaidSum)) : L("Bill printed. Add your UPI ID in Settings to print a pay QR on it."));
+              }}
+              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-sunken px-3.5 text-[13px] font-semibold text-ink transition hover:bg-line/60"
+            >
+              <Printer size={15} /> {L("Print bill with pay QR")}
+            </button>
             <dl className="mt-2 space-y-1 text-[13.5px] text-muted">
               <div className="flex justify-between"><dt>{L("Items")}</dt><dd className="tnum">{inr(t.subtotal, { decimals: true })}</dd></div>
               {t.discount - rewardAmt > 0 && <div className="flex justify-between text-jade"><dt>{discounts.find((d) => d.kind !== "reward")?.label ?? L("Discount")}{coupon && couponCode && normCode(couponCode) === coupon.code ? L(" · from the guest") : ""}</dt><dd className="tnum">−{inr(t.discount - rewardAmt, { decimals: true })}</dd></div>}
@@ -505,7 +521,19 @@ export function Checkout({
                   <button aria-label={L("More guests")} onClick={() => { setGuests((g) => Math.min(12, g + 1)); setPaidGuests([]); }} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface"><Plus size={15} /></button>
                 </div>
               </div>
-              <div className="mt-4 space-y-2">
+              {/* everyone paid at once (one person paid for the table, or all shares came in together) */}
+              <button
+                type="button"
+                onClick={() => setPaidGuests((p) => (p.length === guests ? [] : Array.from({ length: guests }, (_, i) => i)))}
+                aria-pressed={paidGuests.length === guests}
+                className={clsx(
+                  "mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-ctl text-[14.5px] font-semibold transition",
+                  paidGuests.length === guests ? "bg-jade text-white" : "bg-jade-soft text-jade-deep hover:bg-jade/15",
+                )}
+              >
+                <CheckCircle2 size={17} /> {paidGuests.length === guests ? L("All paid") : L("Mark all paid")}
+              </button>
+              <div className="mt-2 space-y-2">
                 {Array.from({ length: guests }).map((_, i) => {
                   const paid = paidGuests.includes(i);
                   return (

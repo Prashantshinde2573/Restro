@@ -6,7 +6,8 @@ import { MessageCircle, Package, PackagePlus, Pencil, Plus, Sparkles, Trash2 } f
 import { useEffect, useState } from "react";
 import { Button, Field, Group, Hint, Page, PageHeader, Pill, Segmented, Sheet, inputCls } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { stockActions, useCurrentOutlet, useFeature, useMe, useMenu, useOrders, useStock } from "@/lib/live";
+import { stockActions, useCan, useCurrentOutlet, useFeature, useMe, useMenu, useOrders, useStock } from "@/lib/live";
+import { RecipesPanel } from "@/components/recipes-panel";
 import { dayKey, forecastItem, recipeNeeds, toOrder, type StockForecast } from "@/lib/stock-forecast";
 import type { MenuItem, Order } from "@/lib/types";
 import { DAY_MS, between, inOutlet, startOfDay, topDishes } from "@/lib/stats";
@@ -47,7 +48,18 @@ export default function InventoryPage() {
   const toast = useToast();
   const me = useMe();
   const outlet = useCurrentOutlet();
-  const [tab, setTab] = useState<"stock" | "buy" | "prep">("stock");
+  // a chef may be given only "Recipes": then this screen is just the Recipes tab
+  const canStock = useCan("stock");
+  const canRecipes = useCan("recipes");
+  const [tabRaw, setTab] = useState<"stock" | "buy" | "prep" | "recipes">("stock");
+  const tab = canStock ? tabRaw : "recipes";
+  const [dishFromLink, setDishFromLink] = useState<string | undefined>();
+  // Menu → "Recipe" opens this tab with the dish already picked
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("tab") === "recipes") setTab("recipes");
+    if (qs.get("dish")) setDishFromLink(qs.get("dish")!);
+  }, []);
   const [edit, setEdit] = useState<Partial<StockItem> | null>(null);
   const [move, setMove] = useState<{ item: StockItem; kind: StockLog["kind"] } | null>(null);
   const items = useStock().filter((i) => !i.outletId || i.outletId === outlet.id);
@@ -73,16 +85,17 @@ export default function InventoryPage() {
       <PageHeader
         title={L("Stock")}
         subtitle={items.length ? L("{0} in stock · {1} need ordering", inr(Math.round(value)), low.length) : outlet.name}
-        actions={<Button variant="tinted" size="sm" onClick={() => setEdit({ unit: "kg", stock: 0, par: 0, costPerUnit: 0, supplier: "" })}><Plus size={15} /> {L("Add item")}</Button>}
+        actions={canStock && tab !== "recipes" ? <Button variant="tinted" size="sm" onClick={() => setEdit({ unit: "kg", stock: 0, par: 0, costPerUnit: 0, supplier: "" })}><Plus size={15} /> {L("Add item")}</Button> : undefined}
       >
         <Segmented
           value={tab}
           onChange={setTab}
           options={[
-            { value: "stock", label: "In stock" },
-            { value: "buy", label: `To buy${toBuy.length ? ` · ${toBuy.length}` : ""}` },
+            { value: "stock" as const, label: "In stock" },
+            { value: "buy" as const, label: `To buy${toBuy.length ? ` · ${toBuy.length}` : ""}` },
             ...(prepOn ? [{ value: "prep" as const, label: "Tomorrow's prep" }] : []),
-          ]}
+            ...(canRecipes ? [{ value: "recipes" as const, label: "Recipes" }] : []),
+          ].filter((o) => canStock || o.value === "recipes")}
         />
       </PageHeader>
 
@@ -192,6 +205,7 @@ export default function InventoryPage() {
           ))}
 
         {tab === "prep" && prepOn && <Prep outletId={outlet.id} items={items} />}
+        {tab === "recipes" && canRecipes && <RecipesPanel stock={items} firstDish={dishFromLink} />}
       </Page>
 
       <ItemSheet value={edit} onClose={() => setEdit(null)} onSaved={(n) => toast(L("{0} saved", n))} forecast={edit?.id ? fc.of(edit as StockItem) : undefined} dishes={edit?.id ? fc.dishesOf(edit.id).map((m) => m.name) : []} />

@@ -1,0 +1,81 @@
+
+> restropi@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.28
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 11.5s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/36) ...
+   Generating static pages (9/36) 
+   Generating static pages (18/36) 
+   Generating static pages (27/36) 
+ ✓ Generating static pages (36/36)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    13.8 kB         268 kB
+├ ○ /_not-found                            197 B         103 kB
+├ ○ /about                               5.69 kB         254 kB
+├ ○ /admin                               35.8 kB         347 kB
+├ ƒ /api/admin/backups                     197 B         103 kB
+├ ƒ /api/admin/brand                       197 B         103 kB
+├ ƒ /api/admin/posters                     197 B         103 kB
+├ ƒ /api/auth/code                         197 B         103 kB
+├ ƒ /api/auth/reset                        197 B         103 kB
+├ ƒ /api/cron/backups                      197 B         103 kB
+├ ƒ /api/cron/plan-reminders               197 B         103 kB
+├ ƒ /api/email/plan                        197 B         103 kB
+├ ƒ /api/email/welcome                     197 B         103 kB
+├ ƒ /api/enquiry                           197 B         103 kB
+├ ƒ /api/inbound                           197 B         103 kB
+├ ƒ /api/plan-pay                          197 B         103 kB
+├ ƒ /api/plan-pay/check                    197 B         103 kB
+├ ƒ /api/plan-pay/start                    197 B         103 kB
+├ ƒ /api/plan-pay/webhook                  197 B         103 kB
+├ ƒ /api/posters                           197 B         103 kB
+├ ○ /app                                 5.68 kB         321 kB
+├ ○ /app/access                          13.2 kB         223 kB
+├ ○ /app/activity                        4.74 kB         206 kB
+├ ○ /app/attendance                      2.76 kB         209 kB
+├ ○ /app/campaigns                       9.62 kB         215 kB
+├ ○ /app/guests                          6.04 kB         211 kB
+├ ○ /app/help                            1.99 kB         164 kB
+├ ○ /app/insights                        6.41 kB         211 kB
+├ ○ /app/inventory                       10.1 kB         211 kB
+├ ○ /app/kitchen                         6.03 kB         228 kB
+├ ○ /app/menu                            19.3 kB         227 kB
+├ ○ /app/orders                            22 kB         243 kB
+├ ○ /app/payroll                         13.3 kB         219 kB
+├ ○ /app/pos                             9.76 kB         232 kB
+├ ○ /app/posters                         7.58 kB         231 kB
+├ ○ /app/recipes                         2.31 kB         210 kB
+├ ○ /app/reports                         14.7 kB         220 kB
+├ ○ /app/settings                        18.7 kB         245 kB
+├ ○ /app/tables                          12.1 kB         240 kB
+├ ○ /app/team                            4.11 kB         208 kB
+├ ○ /app/whats-new                       5.82 kB         171 kB
+├ ○ /apple-icon.png                          0 B            0 B
+├ ○ /icon.svg                                0 B            0 B
+├ ○ /login                               3.62 kB         375 kB
+├ ○ /opengraph-image                       197 B         103 kB
+├ ƒ /order/[table]                       29.8 kB         275 kB
+├ ƒ /order/[table]/thanks                3.41 kB         235 kB
+├ ○ /pricing                             3.27 kB         252 kB
+├ ○ /print/tables                        7.05 kB         220 kB
+├ ○ /privacy                               530 B         249 kB
+├ ○ /robots.txt                            197 B         103 kB
+└ ○ /sitemap.xml                           197 B         103 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/1255-60d8dc7c8c9309a1.js      46.3 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js  54.2 kB
+  └ other shared chunks (total)          2.24 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+BUILD_EXIT 0
