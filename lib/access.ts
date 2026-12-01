@@ -100,6 +100,7 @@ export type Perm =
   | "confirmPay"
   | "dayClose"
   | "menu"
+  | "recipes"
   | "stock"
   | "team"
   | "guests"
@@ -134,6 +135,7 @@ export const PERM_GROUPS: { title: string; perms: { key: Perm; label: string; fe
     title: "Manage",
     perms: [
       { key: "menu", label: "Edit menu and prices", feature: "menu" },
+      { key: "recipes", label: "Recipes (what each dish takes from stock)", feature: "stock" },
       { key: "stock", label: "Stock and purchases", feature: "stock" },
       { key: "team", label: "Manage staff and their access", feature: "team" },
       { key: "payroll", label: "Staff attendance and salary (approve days, pay)", feature: "payroll" },
@@ -159,7 +161,7 @@ export const PRESETS: { name: string; types: BusinessType[]; perms: Perm[] }[] =
   { name: "Captain", types: ["restaurant"], perms: ["pos", "orders", "tables", "kitchen"] },
   { name: "Cashier", types: BOTH, perms: ["pos", "orders", "charge", "discount"] },
   { name: "Counter staff", types: ["cafe"], perms: ["pos", "orders", "charge", "kitchen"] },
-  { name: "Chef", types: BOTH, perms: ["kitchen", "stock"] },
+  { name: "Chef", types: BOTH, perms: ["kitchen", "stock", "recipes"] },
 ];
 
 /* ---------------- members ---------------- */
@@ -184,7 +186,9 @@ export const isOwner = (m?: Member | null) => m?.role === "owner";
 /** Whose days and salary are kept: every staff member, and a sub admin only when the owner turned it on. Never the owner. */
 export const onPayroll = (m?: Member | null) => !!m && (m.role === "staff" || (m.role === "subadmin" && !!m.payrollOn));
 /** The owner can do everything; a sub admin everything in their own outlets (screens check the outlet); staff what is ticked. */
-export const hasPerm = (m: Member | null | undefined, p: Perm) => !!m && m.active && (m.role === "owner" || m.role === "subadmin" || m.perms.includes(p));
+// "Edit menu" always covered recipes (they were on the dish screen), so it still does
+export const hasPerm = (m: Member | null | undefined, p: Perm) =>
+  !!m && m.active && (m.role === "owner" || m.role === "subadmin" || m.perms.includes(p) || (p === "recipes" && m.perms.includes("menu")));
 /** Owner, or staff the owner trusts to confirm payments. Everyone else's "paid" waits for them. */
 export const canConfirmPay = (m: Member | null | undefined) => hasPerm(m, "confirmPay");
 export const inOutlet = (m: Member | null | undefined, outletId: string) => !!m && (m.role === "owner" || m.outletIds.includes(outletId));
@@ -214,6 +218,7 @@ export const ROUTES: { href: string; feature?: Feature; perm?: Perm | "ownerOrSe
   { href: "/app/tables", feature: "tables", perm: "tables" },
   { href: "/app/kitchen", feature: "kitchen", perm: "kitchen" },
   { href: "/app/menu", feature: "menu", perm: "menu" },
+  { href: "/app/recipes", feature: "stock", perm: "recipes" },
   { href: "/app/inventory", feature: "stock", perm: "stock" },
   { href: "/app/team", feature: "team", perm: "team" },
   { href: "/app/access", feature: "team", perm: "team" },

@@ -17,7 +17,7 @@ import { printReceipt } from "@/components/receipt";
 import { PaymentSplit, paidSum } from "@/components/payment-split";
 import { useToast } from "@/components/toast";
 import { orderWhere, tableActions, useTables } from "@/lib/tables";
-import { billDiscounts, billOf, billOrdersOf, counterPref, methodLabel, payingOnline, orderActions, paymentsText, pendingClaims, useCan, useCanConfirm, useCurrentOutlet, useMe, useMenu, useOutletOrders, useSettings } from "@/lib/live";
+import { billDiscounts, billOf, billOrdersOf, counterPref, readyToServe, methodLabel, payingOnline, orderActions, paymentsText, pendingClaims, useCan, useCanConfirm, useCurrentOutlet, useMe, useMenu, useOutletOrders, useSettings } from "@/lib/live";
 import { closeBill, confirmPayment, markUnpaid, partyOpenOrders, rejectPayment } from "@/lib/billing";
 import { PasswordCheck } from "@/components/password-check";
 import { CancelPanel, CancelRequestBanner } from "@/components/cancel-panel";
@@ -64,7 +64,7 @@ export default function OrdersPage() {
 
   const isOnline = (o: Order) => ["whatsapp", "swiggy", "zomato", "qr"].includes(o.channel);
   const match = (o: Order, f: Filter) =>
-    f === "open" ? !["paid", "cancelled"].includes(o.status) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
+    f === "open" ? !["paid", "cancelled"].includes(o.status) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" || readyToServe(o).length > 0 : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
   const shown = useMemo(
     () => list.filter((o) => match(o, filter)).sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || b.number - a.number),
     [list, filter],

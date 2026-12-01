@@ -3,7 +3,8 @@
 import { L } from "@/lib/i18n";
 import { hasPerm, hasTables, inOutlet } from "@/lib/access";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, Camera, Check, FolderPlus, ListChecks, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Camera, ChevronRight, Check, FolderPlus, ListChecks, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { RecipeEditor, RecipeHint } from "@/components/recipe-editor";
 import { Button, DietMark, Field, Group, Hint, Page, PageHeader, Pill, Segmented, SelectMenu, Sheet, Toggle, inputCls } from "@/components/ui";
@@ -356,7 +357,12 @@ export default function MenuPage() {
                 sizes: sized ? sizes : [],
                 recipe: draft.recipe.filter((r) => r.stockId && r.qty > 0),
               };
-              if (editing) menuActions.update(editing.id, patch);
+              // an existing dish keeps the recipe saved in Recipes (it may have changed while this was open)
+              if (editing) {
+                const { recipe: _keep, ...rest } = patch;
+                void _keep;
+                menuActions.update(editing.id, rest);
+              }
               else
                 menuActions.add({
                   ...patch,
@@ -464,10 +470,26 @@ export default function MenuPage() {
             <OptionsEditor groups={draft.options} onChange={(options) => setDraft({ ...draft, options })} />
           </Field>
           {stockOn && (
-            <div>
-              <div className="mb-1.5 flex items-center gap-1 text-[13px] font-medium text-muted">{L("Uses from stock (per plate)")} <RecipeHint /></div>
-              <RecipeEditor value={draft.recipe} onChange={(recipe) => setDraft({ ...draft, recipe })} stock={stockHere} onUseCost={(rs) => setDraft({ ...draft, recipe: draft.recipe, cost: String(rs) })} />
-            </div>
+            // recipes have their own screen now (Recipes), so a chef can be given just that
+            editing ? (
+              <Link href="/app/recipes" className="flex items-center gap-3 rounded-group bg-surface px-4 py-3 hover:bg-sunken/60">
+                <BookOpen size={18} className="shrink-0 text-jade" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14.5px] font-semibold">{L("Recipe")}</div>
+                  <div className="truncate text-[12.5px] text-muted">
+                    {draft.recipe.filter((r) => r.stockId && r.qty > 0).length
+                      ? draft.recipe.filter((r) => r.stockId && r.qty > 0).map((r) => stockHere.find((x) => x.id === r.stockId)?.name).filter(Boolean).join(", ")
+                      : L("Not set yet · set it in Recipes")}
+                  </div>
+                </div>
+                <ChevronRight size={16} className="shrink-0 text-faint" />
+              </Link>
+            ) : (
+              <div>
+                <div className="mb-1.5 flex items-center gap-1 text-[13px] font-medium text-muted">{L("Uses from stock (per plate)")} <RecipeHint /></div>
+                <RecipeEditor value={draft.recipe} onChange={(recipe) => setDraft({ ...draft, recipe })} stock={stockHere} onUseCost={(rs) => setDraft({ ...draft, recipe: draft.recipe, cost: String(rs) })} />
+              </div>
+            )
           )}
           <Field label={L("Cost per plate (₹)")} hint={L("What the ingredients cost you. Used for margins in “What's working”. Optional.")}>
             <input className={inputCls} inputMode="decimal" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" />

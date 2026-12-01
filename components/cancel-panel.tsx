@@ -55,7 +55,7 @@ export function CancelPanel({ order, idx, by, onClose, onDone }: { order: Order;
       {!now && <p className="text-[12.5px] text-muted">{L("The owner or a manager approves it.")}</p>}
       <div className="flex gap-2">
         <Button variant="plain" size="sm" className="flex-1" onClick={onClose}>{L("Keep")}</Button>
-        <Button variant="danger" size="sm" className="flex-1" onClick={go}>{now ? L("Yes, cancel") : L("Ask to cancel")}</Button>
+        <Button variant="danger" size="sm" className="flex-1 !bg-rose !text-white" onClick={go}>{now ? L("Yes, cancel") : L("Ask to cancel")}</Button>
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ export function CancelRequestBanner({ order, canAnswer, by, onDone }: { order: O
       {canAnswer ? (
         <div className="flex gap-2">
           <Button variant="plain" size="sm" className="flex-1" onClick={() => { orderActions.answerCancel(order.id, false, by); onDone(L("Kept on the order")); }}>{L("Keep")}</Button>
-          <Button variant="danger" size="sm" className="flex-1" onClick={() => { const p = orderActions.answerCancel(order.id, true, by); onDone(p ? L(p) : L("Cancelled")); }}>{L("Approve cancel")}</Button>
+          <Button variant="danger" size="sm" className="flex-1 !bg-rose !text-white" onClick={() => { const p = orderActions.answerCancel(order.id, true, by); onDone(p ? L(p) : L("Cancelled")); }}>{L("Approve cancel")}</Button>
         </div>
       ) : (
         <div className="text-[12.5px] text-muted">{L("Waiting for the owner or a manager to approve.")}</div>

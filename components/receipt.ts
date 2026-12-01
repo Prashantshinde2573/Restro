@@ -2,6 +2,8 @@
 // browser), a PDF to share, and a WhatsApp e-bill. Same content in all three.
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
 import { invoicePdf, rupeesInWords } from "./invoice-pdf";
+import QRCode from "qrcode";
+import { upiUri } from "./upi";
 import type { OutletSettings, Payment } from "@/lib/types";
 
 export interface ReceiptData {
@@ -41,6 +43,18 @@ export function billFileName(r: Pick<ReceiptData, "settings" | "outletName" | "b
   return `${cafe}_${no}`;
 }
 
+/** Still to pay on this bill (nothing once it's paid). */
+const dueOf = (r: ReceiptData) => Math.max(0, Math.round((r.totals.total - r.payments.reduce((a, p) => a + p.amount, 0)) * 100) / 100);
+
+/** A black-and-white UPI QR as SVG for the printed bill: the guest scans it, the exact amount fills in. */
+function payQrSvg(upi: string, payee: string, amount: number) {
+  const qr = QRCode.create(upiUri({ upi, payee, amount }), { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.modules.get(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" width="160" height="160" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
 export function printReceipt(r: ReceiptData) {
   const file = billFileName(r);
   const s = r.settings;
@@ -65,6 +79,7 @@ export function printReceipt(r: ReceiptData) {
     .tot td{padding:1.5px 0}.grand td{font-size:16px;font-weight:800;padding-top:5px;border-top:1.5px solid #000}
     .paid{margin-top:6px;padding:5px 7px;border:1px solid #000;border-radius:6px;font-size:11px}
     .foot{margin-top:8px;font-weight:600}
+    .pay{margin-top:8px;padding-top:6px;border-top:1px dashed #000}.pay svg{display:block;margin:4px auto}
   </style></head><body>
     <div class=center>
       ${s.logo ? `<img src="${esc(s.logo)}" alt="" style="display:block;margin:0 auto 4px;max-height:52px;max-width:60%;filter:grayscale(1) contrast(1.2)">` : ""}
@@ -93,6 +108,7 @@ export function printReceipt(r: ReceiptData) {
     </table>
     <div class=xs>${esc(rupeesInWords(r.totals.total))}</div>
     ${r.payments.length ? `<div class=paid><b>PAID</b> &nbsp;${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}</div>` : ""}
+    ${dueOf(r) > 0 && s.upi ? `<div class="center pay"><div class=sm><b>Scan to pay ₹${money(dueOf(r))}</b></div>${payQrSvg(s.upi, s.name || r.outletName, dueOf(r))}<div class=xs>${esc(s.upi)} · any UPI app · amount fills in</div></div>` : ""}
     <div class="center foot">${esc(s.billFooter || "Thank you! Please visit again.")}</div>
     <div class="center xs" style="margin-top:4px">Computer generated bill · Restropi</div>
     <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script>

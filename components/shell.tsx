@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
+import { Activity, BarChart3, Boxes, BookOpen, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
 import { FEATURES, PLAN_NAME, featureState, hasPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
@@ -60,6 +60,7 @@ const groups: { key: TKey; items: NavItem[] }[] = [
     key: "manage",
     items: [
       { href: "/app/menu", key: "menu", icon: UtensilsCrossed },
+      { href: "/app/recipes", key: "recipes", icon: BookOpen },
       { href: "/app/inventory", key: "inventory", icon: Boxes },
       { href: "/app/team", key: "staff", icon: UserRound },
       { href: "/app/access", key: "access", icon: KeyRound },

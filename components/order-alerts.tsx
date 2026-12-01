@@ -58,7 +58,7 @@ export function OrderAlerts() {
   const seenAddOns = useRef<Map<string, number> | null>(null);
   const seenGuestCancel = useRef<Set<string> | null>(null);
   const seenDish = useRef<Set<string> | null>(null); // dishes ticked ready ahead of the rest
-  const seenCancel = useRef<{ asks: Set<string>; gone: Map<string, number> } | null>(null); // cancel requests, dishes taken off
+  const seenCancel = useRef<{ asks: Set<string>; gone: Map<string, number>; orders: Set<string> } | null>(null); // cancel requests, dishes and orders taken off
   const [ask, setAsk] = useState(false);
   const watching = canSee || canKitchen;
 
@@ -80,7 +80,7 @@ export function OrderAlerts() {
     const dishesReady = open.flatMap((o) => readyToServe(o).map((l) => ({ o, l, k: dishKey(o, l) })));
     if (!seenDish.current) seenDish.current = new Set(dishesReady.map((d) => d.k));
     if (!seenCancel.current) {
-      seenCancel.current = { asks: new Set(open.flatMap((o) => (o.cancelRequest ? [o.cancelRequest.id] : []))), gone: new Map(orders.map((o) => [o.id, o.cancelledLines?.length ?? 0])) };
+      seenCancel.current = { asks: new Set(open.flatMap((o) => (o.cancelRequest ? [o.cancelRequest.id] : []))), gone: new Map(orders.map((o) => [o.id, o.cancelledLines?.length ?? 0])), orders: new Set(orders.filter((o) => o.status === "cancelled").map((o) => o.id)) };
     }
     if (!seenNew.current || !seenBill.current || !seenClaim.current || !seenReady.current || !seenReview.current || !seenAddOns.current || !seenGuestCancel.current) {
       seenGuestCancel.current = new Set(guestCancelled.map((o) => o.id));
@@ -169,6 +169,13 @@ export function OrderAlerts() {
       if (k !== "accepted" && k !== "preparing" && k !== "ready") continue;
       const what = o.cancelledLines!.slice(was).map((l) => `${l.qty} ${l.name}`).join(", ");
       say("kitchen", "Dish cancelled", `${orderWhere(o, tables)} · ${what}`, "/app/kitchen", `Cancelled · ${what} · ${orderWhere(o, tables)}`);
+    }
+    // the team cancelled a whole order: the kitchen stops cooking it
+    for (const o of orders) {
+      if (o.status !== "cancelled" || seenCancel.current!.orders.has(o.id)) continue;
+      seenCancel.current!.orders.add(o.id);
+      if (!o.cancelledName || !here(o.outletId) || !canKitchen || canSee) continue;
+      say("kitchen", `Order cancelled · ${orderWhere(o, tables)}`, `#${o.number || "—"} · ${o.lines.map((l) => `${l.qty} ${l.name}`).join(", ")}`, "/app/kitchen", `Cancelled · ${orderWhere(o, tables)}`);
     }
     // back in the kitchen after an add-on: "ready" alerts again when it's ready again
     for (const id of [...seenReady.current!]) if (!readyNow.some((o) => o.id === id)) seenReady.current!.delete(id);
