@@ -1769,4 +1769,8 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Already answered": ["आधीच उत्तर दिलं", "पहले ही जवाब दिया"],
   "Recipes (what each dish takes from stock)": ["रेसिपी (प्रत्येक डिशला स्टॉकमधून काय लागतं)", "रेसिपी (हर डिश को स्टॉक से क्या लगता है)"],
   "Cancel orders and dishes (approves others' cancel requests)": ["ऑर्डर आणि डिश रद्द करणे (इतरांच्या रद्द विनंत्यांना मंजुरी)", "ऑर्डर और डिश रद्द करना (दूसरों के रद्द अनुरोधों को मंज़ूरी)"],
+  "Choose a dish from the menu": ["मेनूमधून डिश निवडा", "मेन्यू से डिश चुनें"],
+  "Add stock items in the In stock tab first (paneer, oil, milk…).": ["आधी 'In stock' टॅबमध्ये स्टॉक आयटम जोडा (पनीर, तेल, दूध…).", "पहले 'In stock' टैब में स्टॉक आइटम जोड़ें (पनीर, तेल, दूध…)।"],
+  "Add dishes to your menu first.": ["आधी मेनूमध्ये डिश जोडा.", "पहले मेन्यू में डिश जोड़ें।"],
+  "Not set yet · set it in Stock → Recipes": ["अजून सेट नाही · स्टॉक → रेसिपीमध्ये सेट करा", "अभी सेट नहीं · स्टॉक → रेसिपी में सेट करें"],
 };

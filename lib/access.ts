@@ -212,14 +212,14 @@ export const assignableOutlets = (editor: Member | null | undefined, all: string
 
 /* ---------------- screens ---------------- */
 /** Each screen: the feature it needs and the permission a non-owner needs. */
-export const ROUTES: { href: string; feature?: Feature; perm?: Perm | "ownerOrSettings" }[] = [
+export const ROUTES: { href: string; feature?: Feature; perm?: Perm | Perm[] | "ownerOrSettings" }[] = [
   { href: "/app/pos", feature: "pos", perm: "pos" },
   { href: "/app/orders", feature: "orders", perm: "orders" },
   { href: "/app/tables", feature: "tables", perm: "tables" },
   { href: "/app/kitchen", feature: "kitchen", perm: "kitchen" },
   { href: "/app/menu", feature: "menu", perm: "menu" },
-  { href: "/app/recipes", feature: "stock", perm: "recipes" },
-  { href: "/app/inventory", feature: "stock", perm: "stock" },
+  // Stock has a Recipes tab: a chef given only "Recipes" opens Stock and sees just that tab
+  { href: "/app/inventory", feature: "stock", perm: ["stock", "recipes"] },
   { href: "/app/team", feature: "team", perm: "team" },
   { href: "/app/access", feature: "team", perm: "team" },
   { href: "/app/payroll", feature: "payroll", perm: "payroll" },
@@ -230,6 +230,8 @@ export const ROUTES: { href: string; feature?: Feature; perm?: Perm | "ownerOrSe
   { href: "/app/reports", feature: "reports", perm: "reports" },
   { href: "/app/activity", feature: "activity", perm: "activity" },
 ];
+/** Has at least one of a screen's permissions. */
+export const hasAnyPerm = (m: Member | null | undefined, p: Perm | Perm[]) => (Array.isArray(p) ? p.some((x) => hasPerm(m, x)) : hasPerm(m, p));
 export const routeFor = (path: string) => ROUTES.find((r) => path === r.href || path.startsWith(r.href + "/"));
 
 /* ---------------- subscription ---------------- */

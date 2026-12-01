@@ -472,14 +472,14 @@ export default function MenuPage() {
           {stockOn && (
             // recipes have their own screen now (Recipes), so a chef can be given just that
             editing ? (
-              <Link href="/app/recipes" className="flex items-center gap-3 rounded-group bg-surface px-4 py-3 hover:bg-sunken/60">
+              <Link href={`/app/inventory?tab=recipes&dish=${editing.id}`} className="flex items-center gap-3 rounded-group bg-surface px-4 py-3 hover:bg-sunken/60">
                 <BookOpen size={18} className="shrink-0 text-jade" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[14.5px] font-semibold">{L("Recipe")}</div>
                   <div className="truncate text-[12.5px] text-muted">
                     {draft.recipe.filter((r) => r.stockId && r.qty > 0).length
                       ? draft.recipe.filter((r) => r.stockId && r.qty > 0).map((r) => stockHere.find((x) => x.id === r.stockId)?.name).filter(Boolean).join(", ")
-                      : L("Not set yet · set it in Recipes")}
+                      : L("Not set yet · set it in Stock → Recipes")}
                   </div>
                 </div>
                 <ChevronRight size={16} className="shrink-0 text-faint" />

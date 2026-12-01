@@ -3,10 +3,10 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, BookOpen, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
+import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
-import { FEATURES, PLAN_NAME, featureState, hasPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
+import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
 import { inKitchen, liveCalls, toAccept, sessionActions, useAccount, useCalls, useCurrentOutlet, useMe, useMembers, useOrders, useOutlets, useStock } from "@/lib/live";
 import { cloudConfigured, cloudSignOut, useCloud } from "@/lib/cloud";
 import { PosterNotices, usePosterCount } from "./poster-notices";
@@ -60,7 +60,6 @@ const groups: { key: TKey; items: NavItem[] }[] = [
     key: "manage",
     items: [
       { href: "/app/menu", key: "menu", icon: UtensilsCrossed },
-      { href: "/app/recipes", key: "recipes", icon: BookOpen },
       { href: "/app/inventory", key: "inventory", icon: Boxes },
       { href: "/app/team", key: "staff", icon: UserRound },
       { href: "/app/access", key: "access", icon: KeyRound },
@@ -129,7 +128,7 @@ function useNav() {
       if (f === "type") return null; // not used in this kind of outlet — hidden
       if (f === "plan") return owner ? "locked" : null; // owners see what an upgrade adds
     }
-    if (r.perm && r.perm !== "ownerOrSettings" && !owner && !(hasPerm(me, r.perm) && inOutlet(me, outlet.id))) return null;
+    if (r.perm && r.perm !== "ownerOrSettings" && !owner && !(hasAnyPerm(me, r.perm) && inOutlet(me, outlet.id))) return null;
     return "ok";
   };
   // number bubbles: things waiting for someone in this outlet
@@ -535,7 +534,7 @@ function RouteGate({ children }: { children: ReactNode }) {
   // who you are isn't known for a moment after opening: wait, don't say "No access"
   if (!me && !membersReady) return <FullLoader />;
   const f = r.feature ? featureState(r.feature, plan, outletKinds(outlet)) : "ok";
-  const allowed = isOwner(me) || (r.perm && r.perm !== "ownerOrSettings" ? hasPerm(me, r.perm) && inOutlet(me, outlet.id) : true);
+  const allowed = isOwner(me) || (r.perm && r.perm !== "ownerOrSettings" ? hasAnyPerm(me, r.perm) && inOutlet(me, outlet.id) : true);
   if (f === "ok" && allowed) return <>{children}</>;
   const need = r.feature ? FEATURES[r.feature] : null;
   return (
