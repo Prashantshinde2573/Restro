@@ -47,7 +47,8 @@ const site = {
   "@id": `${SITE_URL}/#website`,
   url: SITE_URL,
   name: SITE_NAME,
-  alternateName: ["Restropi", "restropi.com", "Restropi app", "Restropi restaurant software"],
+  // no "restropi.com" here: Google may show it as the site name instead of "Restropi"
+  alternateName: ["Restropi app", "Restropi restaurant software"],
   description: SITE_DESCRIPTION,
   inLanguage: "en-IN",
   publisher: { "@id": `${SITE_URL}/#organization` },
