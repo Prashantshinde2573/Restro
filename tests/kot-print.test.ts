@@ -57,3 +57,57 @@ describe("printer bytes", () => {
     expect(DOTS[58]).toBe(384);
   });
 });
+
+import { TextSlip, english } from "@/lib/print/text-slip";
+import { billSlip, kotSlip } from "@/lib/print/slips";
+
+/** What the paper shows: the printable text of the bytes, line by line. */
+const paper = (b: Uint8Array) => {
+  const out: string[] = [];
+  let line = "";
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i];
+    if (c === 0x1b || c === 0x1d) {
+      // skip a command: ESC/GS + its bytes (the QR "store" carries its data)
+      if (c === 0x1d && b[i + 1] === 0x28 && b[i + 2] === 0x6b) i += 4 + (b[i + 3] | (b[i + 4] << 8));
+      else i += b[i + 1] === 0x56 ? 3 : 2;
+      continue;
+    }
+    if (c === 0x0a) out.push(line), (line = "");
+    else line += String.fromCharCode(c);
+  }
+  return out;
+};
+
+describe("printed in English, plain text", () => {
+  it("writes Marathi in English letters and ₹ as Rs.", () => {
+    expect(english("पनीर टिक्का ₹120 × 2")).toBe("Paneer Tikka Rs.120 x 2");
+    expect(english("Café · Special")).toBe("Cafe - Special");
+  });
+  it("a 58 mm bill: every line fits 32 letters, only English bytes", () => {
+    const t = new TextSlip(58);
+    billSlip(
+      {
+        settings: { name: "अन्नपूर्णा कॅफे", address: "Baner Road, Pune", upi: "cafe@okhdfc" } as never,
+        outletName: "Baner", label: "Table T4", billNo: 12, by: "Rohan",
+        lines: [{ name: "मसाला डोसा Special Mysore style with chutney", qty: 2, price: 140 }, { name: "Butter Naan", qty: 4, price: 60 }],
+        totals: { subtotal: 520, discount: 0, cgst: 13, sgst: 13, roundOff: 0, total: 546 }, payments: [],
+      },
+      t,
+    );
+    const b = t.bytes();
+    const lines = paper(b);
+    expect(lines.every((l) => l.length <= 34)).toBe(true); // 32 + spaces of an inverted line
+    expect(lines.join("\n")).toContain("Butter Naan");
+    expect(lines.join("\n")).toMatch(/Masala Dosa/);
+    expect(lines.join("\n")).toContain("Scan to pay Rs.546.00");
+  });
+  it("a KOT on 80 mm", () => {
+    const t = new TextSlip(80);
+    kotSlip({ kind: "new", where: "Table T4", number: 7, at: new Date(), lines: [{ qty: 2, name: "पनीर टिक्का", note: "कमी तिखट" }] }, t);
+    const s = paper(t.bytes()).join("\n");
+    expect(s).toContain("KOT");
+    expect(s).toContain("Paneer Tikka");
+    expect(s).not.toMatch(/[^\x00-\x7F]/);
+  });
+});

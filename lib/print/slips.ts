@@ -3,11 +3,20 @@ import { gstRate, halfGstLabel } from "@/lib/format";
 import { rupeesInWords } from "@/components/invoice-pdf";
 import { dueOf, methodName, money, offLines, title, whenText, type ReceiptData } from "@/components/receipt";
 import { upiUri } from "@/components/upi";
-import { Slip } from "./canvas-doc";
+import type { TextOpt } from "./text-slip";
 
-export function billSlip(r: ReceiptData, width: number) {
+/** Both the printer's text slip and the picture slip (for the print window) take the same lines. */
+export interface SlipBuilder {
+  text(s: string, o?: TextOpt): SlipBuilder;
+  row(l: string, r: string, o?: TextOpt): SlipBuilder;
+  item(name: string, qty: string, amt: string, o?: TextOpt): SlipBuilder;
+  rule(dashed?: boolean, thick?: boolean): SlipBuilder;
+  gap(h?: number): SlipBuilder;
+  qr(data: string, size?: number): SlipBuilder;
+}
+
+export function billSlip(r: ReceiptData, d: SlipBuilder) {
   const s = r.settings;
-  const d = new Slip(width);
   const items = r.lines.reduce((a, l) => a + l.qty, 0);
   d.text(s.name || r.outletName, { size: 30, bold: true, align: "center" });
   if (r.outletName && s.name && r.outletName !== s.name) d.text(r.outletName, { size: 19, align: "center" });
@@ -49,7 +58,6 @@ export function billSlip(r: ReceiptData, width: number) {
   }
   d.gap(6).text(s.billFooter || "Thank you! Please visit again.", { size: 19, bold: true, align: "center" });
   d.text("Computer generated bill · Restropi", { size: 14, align: "center" });
-  return d.render();
 }
 
 export type KotKind = "new" | "addon" | "cancel" | "reprint";
@@ -65,8 +73,7 @@ export interface KotData {
   reason?: string; // why it was cancelled
 }
 
-export function kotSlip(k: KotData, width: number) {
-  const d = new Slip(width);
+export function kotSlip(k: KotData, d: SlipBuilder) {
   const head = k.kind === "cancel" ? "CANCELLED" : k.kind === "addon" ? "KOT · ADD-ON" : k.kind === "reprint" ? "KOT · REPRINT" : "KOT";
   d.text(k.station ? `${head} · ${k.station.toUpperCase()}` : head, { size: 22, bold: true, align: "center", invert: k.kind === "cancel" || k.kind === "addon" });
   d.gap(4).text(k.where, { size: 34, bold: true, align: "center" });
@@ -82,21 +89,18 @@ export function kotSlip(k: KotData, width: number) {
   if (k.reason) d.text(`Reason: ${k.reason}`, { size: 19 });
   const n = k.lines.reduce((s, l) => s + l.qty, 0);
   d.text(`${n} ${n === 1 ? "item" : "items"}`, { size: 17, align: "right" });
-  return d.render();
 }
 
 /** A short slip to check a printer: the paper width, Marathi and Hindi letters, a QR. */
-export function testSlip(name: string, width: number, paper: number) {
-  const d = new Slip(width);
+export function testSlip(name: string, paper: number, d: SlipBuilder) {
   d.text("Restropi", { size: 32, bold: true, align: "center" });
   d.text(`Test print · ${name}`, { size: 20, align: "center" });
   d.text(`${paper} mm paper`, { size: 18, align: "center" });
   d.rule();
   d.row("Paneer Tikka", "× 2", { size: 24, bold: true });
-  d.row("पनीर टिक्का", "× 2", { size: 24, bold: true });
-  d.row("मसाला डोसा", "₹120.00", { size: 22 });
+  d.row("Butter Naan", "× 4", { size: 24, bold: true });
+  d.row("Masala Dosa", "₹120.00", { size: 20 });
   d.rule(false, true);
   d.text("If the lines above fit the paper, this printer is ready.", { size: 17, align: "center" });
   d.qr("Restropi test print OK", 0.4);
-  return d.render();
 }
