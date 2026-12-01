@@ -38,7 +38,7 @@ export default function PrintersPage() {
     }
   };
   const test = (p: PrinterConf) =>
-    printSlip(p, (w) => testSlip(p.name, w, p.paper), { tapped: true })
+    printSlip(p, (b) => testSlip(p.name, p.paper, b), { tapped: true })
       .then(() => toast(L("Test print sent to {0}", p.name)))
       .catch((e) => reportPrintError(p, e));
   const autoKot = (on: boolean) => saveSetup({ ...getSetup(), autoKot: on, ...(on ? { autoSince: new Date().toISOString() } : {}) });

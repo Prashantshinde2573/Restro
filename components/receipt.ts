@@ -6,6 +6,19 @@ import QRCode from "qrcode";
 import { upiUri } from "./upi";
 import { billPrinters, printSlip, reportPrintError } from "@/lib/print/printers";
 import { billSlip } from "@/lib/print/slips";
+import { english } from "@/lib/print/text-slip";
+
+/** Printed bills are in English letters only (Marathi/Hindi names written in English). */
+const englishReceipt = (r: ReceiptData): ReceiptData => ({
+  ...r,
+  settings: { ...r.settings, name: english(r.settings.name), address: english(r.settings.address), billFooter: r.settings.billFooter ? english(r.settings.billFooter) : r.settings.billFooter },
+  outletName: english(r.outletName),
+  label: english(r.label),
+  lines: r.lines.map((l) => ({ ...l, name: english(l.name) })),
+  discounts: r.discounts?.map((d) => ({ ...d, label: english(d.label) })),
+  by: r.by ? english(r.by) : r.by,
+  customer: r.customer ? english(r.customer) : r.customer,
+});
 import type { OutletSettings, Payment } from "@/lib/types";
 
 export interface ReceiptData {
@@ -57,12 +70,13 @@ function payQrSvg(upi: string, payee: string, amount: number) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" width="160" height="160" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
-export function printReceipt(r: ReceiptData) {
+export function printReceipt(input: ReceiptData) {
+  const r = englishReceipt(input);
   // a bill printer set up on this device (Bluetooth / USB / serial): straight to it, no print window
   const set = billPrinters();
   const direct = set.find((p) => p.kind !== "system");
   if (direct) {
-    printSlip(direct, (w) => billSlip(r, w), { tapped: true }).catch((e) => reportPrintError(direct, e));
+    printSlip(direct, (b) => billSlip(r, b), { tapped: true }).catch((e) => reportPrintError(direct, e));
     return true;
   }
   const narrow = set.some((p) => p.kind === "system" && p.paper === 58); // a 58 mm printer through the print window

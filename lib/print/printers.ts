@@ -11,7 +11,12 @@
 // Nothing here runs unless someone adds a printer, so devices without one work exactly as before.
 import { useSyncExternalStore } from "react";
 import type { MenuItem } from "@/lib/types";
-import { DOTS, slipBytes, type PaperWidth } from "./escpos";
+import { DOTS, type PaperWidth } from "./escpos";
+import { Slip } from "./canvas-doc";
+import { TextSlip } from "./text-slip";
+import type { SlipBuilder } from "./slips";
+
+type Fill = (b: SlipBuilder) => void;
 
 export type Station = MenuItem["station"];
 export type PrinterKind = "bluetooth" | "usb" | "serial" | "system";
@@ -267,13 +272,21 @@ export const isConnected = (id: string) => !!conns.get(id)?.alive();
 /* ---------------- printing ---------------- */
 const queues = new Map<string, Promise<unknown>>();
 
-/** Print a slip on a printer (one job at a time per printer). The slip is drawn for its paper width. */
-export function printSlip(p: PrinterConf, draw: (widthDots: number) => HTMLCanvasElement, opts: { tapped?: boolean; copies?: number } = {}): Promise<void> {
+/**
+ * Print a slip on a printer (one job at a time per printer). A direct printer gets plain English
+ * text in its own font (works on every model); the print window gets the same lines as a picture.
+ */
+export function printSlip(p: PrinterConf, fill: Fill, opts: { tapped?: boolean; copies?: number } = {}): Promise<void> {
   const run = async () => {
-    const cv = draw(DOTS[p.paper]);
-    if (p.kind === "system") return printViaDialog(cv, p.paper);
+    if (p.kind === "system") {
+      const pic = new Slip(DOTS[p.paper]);
+      fill(pic);
+      return printViaDialog(pic.render(), p.paper);
+    }
+    const t = new TextSlip(p.paper);
+    fill(t);
+    const bytes = t.bytes();
     const c = await connect(p, !!opts.tapped);
-    const bytes = slipBytes(cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height));
     for (let i = 0; i < Math.max(1, opts.copies ?? 1); i++) await c.write(bytes);
   };
   const prev = queues.get(p.id) ?? Promise.resolve();
@@ -282,14 +295,14 @@ export function printSlip(p: PrinterConf, draw: (widthDots: number) => HTMLCanva
   return job.catch((e) => {
     conns.delete(p.id); // reconnect next time
     // keep the slip: it prints when the printer is back (a tap on "Connect")
-    pending.push({ id: p.id, draw, copies: opts.copies });
+    pending.push({ id: p.id, fill, copies: opts.copies });
     emit();
     throw e;
   });
 }
 
 /* ---------------- slips waiting for a printer ---------------- */
-const pending: { id: string; draw: (w: number) => HTMLCanvasElement; copies?: number }[] = [];
+const pending: { id: string; fill: Fill; copies?: number }[] = [];
 export const pendingCount = (id?: string) => pending.filter((j) => !id || j.id === id).length;
 /** After a tap: connect the printer and print what waited for it, oldest first. */
 export async function retryPending(id: string) {
@@ -302,7 +315,7 @@ export async function retryPending(id: string) {
   pending.splice(0, pending.length, ...pending.filter((j) => j.id !== id));
   emit();
   if (!jobs.length) return void (await connect(p, true));
-  for (const j of jobs) await printSlip(p, j.draw, { tapped: true, copies: j.copies });
+  for (const j of jobs) await printSlip(p, j.fill, { tapped: true, copies: j.copies });
 }
 export const dropPending = (id: string) => {
   pending.splice(0, pending.length, ...pending.filter((j) => j.id !== id));

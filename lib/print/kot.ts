@@ -32,7 +32,7 @@ export async function printKot(o: Order, where: string, lines: Line[], kind: Kot
       reason: opts.reason,
     };
     try {
-      await printSlip(p, (w) => kotSlip(data, w), { tapped: opts.tapped });
+      await printSlip(p, (b) => kotSlip(data, b), { tapped: opts.tapped });
       sent++;
     } catch (e) {
       reportPrintError(p as PrinterConf, e);

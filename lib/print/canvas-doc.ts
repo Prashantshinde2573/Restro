@@ -1,6 +1,7 @@
 // Lays out a slip (bill or KOT) as a picture: lines of text, two-column rows, rules and a QR,
 // on a canvas as wide as the paper. Text wraps by width, so long dish names never run off.
 import QRCode from "qrcode";
+import { english } from "./text-slip";
 
 const FONT = `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Mangal", sans-serif`;
 
@@ -21,15 +22,16 @@ export class Slip {
   /** text size scales with paper: the same slip reads well on 58 mm and 80 mm */
   private px = (pt: number) => Math.round(pt * (this.width / 384));
   text(s: string, o: TextOpt = {}) {
-    if (s) this.ops.push({ k: "text", s, o });
+    s = english(s);
+    if (s.trim()) this.ops.push({ k: "text", s, o });
     return this;
   }
   row(l: string, r: string, o: TextOpt = {}) {
-    this.ops.push({ k: "row", l, r, o });
+    this.ops.push({ k: "row", l: english(l), r: english(r), o });
     return this;
   }
   item(name: string, qty: string, amt: string, o: TextOpt = {}) {
-    this.ops.push({ k: "item", name, qty, amt, o });
+    this.ops.push({ k: "item", name: english(name), qty: english(qty), amt: english(amt), o });
     return this;
   }
   rule(dashed = true, thick = false) {
