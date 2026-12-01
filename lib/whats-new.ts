@@ -14,6 +14,30 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-01-printers",
+    date: "2026-12-01",
+    tag: "new",
+    title: { en: "Print bills and KOTs on your own printer", mr: "तुमच्या प्रिंटरवर बिल आणि KOT प्रिंट करा", hi: "अपने प्रिंटर पर बिल और KOT प्रिंट करें" },
+    points: {
+      en: [
+        "Printers: add any Bluetooth or USB receipt printer, small (58 mm) or big (80 mm). Bills print straight to it, with the pay QR, no print window.",
+        "Turn on Auto print KOT on the kitchen phone: new orders, add-ons and cancelled dishes print by themselves. Kitchen, Tandoor and Bar can each have their own printer.",
+        "Marathi and Hindi dish names print correctly on every printer. Use Chrome on Android or a computer.",
+      ],
+      mr: [
+        "प्रिंटर: कोणताही Bluetooth किंवा USB बिल प्रिंटर जोडा, छोटा (58 mm) किंवा मोठा (80 mm). बिल थेट त्यावर प्रिंट होतं, पेमेंट QR सह, प्रिंट विंडोशिवाय.",
+        "किचनच्या फोनवर “KOT आपोआप प्रिंट” चालू करा: नवीन ऑर्डर, ॲड-ऑन आणि रद्द डिश आपोआप प्रिंट होतात. किचन, तंदूर आणि बारसाठी वेगवेगळे प्रिंटर ठेवता येतात.",
+        "मराठी आणि हिंदी डिशची नावं प्रत्येक प्रिंटरवर बरोबर प्रिंट होतात. Android किंवा कॉम्प्युटरवर Chrome वापरा.",
+      ],
+      hi: [
+        "प्रिंटर: कोई भी Bluetooth या USB बिल प्रिंटर जोड़ें, छोटा (58 mm) या बड़ा (80 mm)। बिल सीधे उस पर प्रिंट होता है, पेमेंट QR के साथ, प्रिंट विंडो के बिना।",
+        "किचन के फ़ोन पर “KOT अपने-आप प्रिंट” चालू करें: नए ऑर्डर, ऐड-ऑन और रद्द डिश अपने-आप प्रिंट होते हैं। किचन, तंदूर और बार के लिए अलग प्रिंटर रख सकते हैं।",
+        "मराठी और हिंदी डिश के नाम हर प्रिंटर पर सही प्रिंट होते हैं। Android या कंप्यूटर पर Chrome इस्तेमाल करें।",
+      ],
+    },
+    href: "/app/printers",
+  },
+  {
     id: "2026-11-30-festival-posters",
     date: "2026-11-30",
     tag: "new",

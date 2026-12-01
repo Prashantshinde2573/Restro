@@ -2,7 +2,9 @@
 
 import { hasTables } from "@/lib/access";
 import clsx from "clsx";
-import { Check, Flame, Volume2, VolumeX } from "lucide-react";
+import { Check, Flame, Printer, Volume2, VolumeX } from "lucide-react";
+import { usePrintSetup } from "@/lib/print/printers";
+import { printKot } from "@/lib/print/kot";
 import { chime } from "@/components/order-alerts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChannelIcon } from "@/components/channel";
@@ -96,6 +98,7 @@ export default function KitchenPage() {
     }
   }, [orders, voice, lang]);
 
+  const kotOn = usePrintSetup().printers.some((p) => p.kot); // a kitchen printer on this device: reprint a KOT
   const visible = useMemo(
     () =>
       orders
@@ -201,6 +204,16 @@ export default function KitchenPage() {
                       {fresh && <span className="rounded-full bg-sky px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-canvas">{L("New")}</span>}
                       {o.priority && <Flame size={17} className="text-saffron" aria-label={L("Priority")} />}
                       <span className={clsx("rounded-full px-2 py-0.5 text-[13px] font-bold tnum", tone)} title={L("Minutes since the order came in")}>{mins}′</span>
+                      {kotOn && (
+                        <button
+                          onClick={() => printKot(o, orderWhere(o, tables), o.lines.filter((l) => !l.servedAt), "reprint", { tapped: true }).then((n) => n && toast(L("KOT printed · #{0}", o.number)))}
+                          aria-label={L("Print KOT")}
+                          title={L("Print KOT")}
+                          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sunken hover:text-ink"
+                        >
+                          <Printer size={16} />
+                        </button>
+                      )}
                     </header>
                     <ul className="px-1.5 pb-1">
                       {o.lines.map((l, i) => (

@@ -15,6 +15,7 @@ const dict = {
   kitchen: { en: "Kitchen", mr: "किचन", hi: "किचन" },
   menu: { en: "Menu", mr: "मेनू", hi: "मेन्यू" },
   recipes: { en: "Recipes", mr: "रेसिपी", hi: "रेसिपी" },
+  printers: { en: "Printers", mr: "प्रिंटर", hi: "प्रिंटर" },
   inventory: { en: "Stock", mr: "स्टॉक", hi: "स्टॉक" },
   customers: { en: "Guests", mr: "ग्राहक", hi: "ग्राहक" },
   staff: { en: "Staff sales", mr: "स्टाफ विक्री", hi: "स्टाफ बिक्री" },

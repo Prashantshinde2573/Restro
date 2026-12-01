@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2 } from "lucide-react";
+import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, UserRound, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2, Printer } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
 import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
@@ -38,6 +38,7 @@ function useNewsUnread() {
   return unread;
 }
 import { PlanSheet, openPlanSheet } from "./plan-sheet";
+import { PrintAgent } from "./print-agent";
 import { PlanNotice, RenewBanner, usePlanStatus, useRenewBadge } from "./plan-reminder";
 import { dateIN } from "@/lib/plan-status";
 import { useAttendance } from "@/lib/payroll";
@@ -65,6 +66,7 @@ const groups: { key: TKey; items: NavItem[] }[] = [
       { href: "/app/access", key: "access", icon: KeyRound },
       { href: "/app/payroll", key: "payroll", icon: Wallet },
       { href: "/app/attendance", key: "attendance", icon: CalendarCheck },
+      { href: "/app/printers", key: "printers", icon: Printer },
     ],
   },
   {
@@ -716,6 +718,7 @@ function AppFrame({ children }: { children: ReactNode }) {
             <RouteGate>{children}</RouteGate>
             <PlanSheet />
             <OrderAlerts />
+            <PrintAgent />
             <GatewayBooking />
             <WaAuto />
             <CallAlerts />
