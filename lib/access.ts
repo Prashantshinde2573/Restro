@@ -125,7 +125,7 @@ export const PERM_GROUPS: { title: string; perms: { key: Perm; label: string; fe
     title: "Money",
     perms: [
       { key: "discount", label: "Give discounts" },
-      { key: "refund", label: "Cancel orders after they are accepted" },
+      { key: "refund", label: "Cancel orders and dishes (approves others' cancel requests)" },
       { key: "editPayment", label: "Change how a bill was paid" },
       { key: "confirmPay", label: "Confirm payments (bills close without the owner's OK)" },
     ],

@@ -205,11 +205,16 @@ export default function KitchenPage() {
                     <ul className="px-1.5 pb-1">
                       {o.lines.map((l, i) => (
                         <li key={i}>
-                          <button onClick={() => toggleLine(o.id, l.idx)} title={l.done ? L("Mark not done") : L("Tick when this dish is done")} className="flex w-full items-start gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-sunken/50">
+                          <button disabled={!!l.servedAt} onClick={() => toggleLine(o.id, l.idx)} title={l.servedAt ? L("Served") : l.done ? L("Mark not done") : L("Tick when this dish is ready · the captain sees it")} className="flex w-full items-start gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-sunken/50 disabled:hover:bg-transparent">
                             <span className={clsx("mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", l.done ? "border-jade bg-jade text-canvas" : "border-line")}>
                               {l.done && <Check size={12} strokeWidth={3} />}
                             </span>
-                            <span className={clsx("flex-1 text-[15px] leading-snug", l.done && "text-muted line-through decoration-2")}>
+                            {/* ticked while the rest still cooks: "Ready" until the captain serves it, then struck out */}
+                            {l.done && !l.servedAt && l.readyAt && o.status !== "ready" && (
+                              <span className="order-last mt-[2px] shrink-0 rounded-full bg-jade/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-jade">{L("Ready")}</span>
+                            )}
+                            {l.servedAt && <span className="order-last mt-[2px] shrink-0 rounded-full bg-sunken px-2 py-0.5 text-[11px] font-semibold text-muted">{L("Served")}</span>}
+                            <span className={clsx("flex-1 text-[15px] leading-snug", l.done && (l.servedAt || !l.readyAt || o.status === "ready") && "text-muted line-through decoration-2", l.done && l.readyAt && !l.servedAt && o.status !== "ready" && "text-jade")}>
                               <b className="tnum">{l.qty}×</b> {l.name}
                               {l.addOn && !l.done && <span className="ml-1.5 inline-block rounded-full bg-saffron px-1.5 py-px align-[2px] text-[10px] font-bold uppercase text-white no-underline">{L("Add-on")}</span>}
                               {l.note && <span className="block text-[12.5px] font-semibold text-saffron no-underline">{L(l.note)}</span>}

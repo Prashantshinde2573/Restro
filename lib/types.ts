@@ -252,6 +252,27 @@ export interface OrderLine {
   round?: number;
   addOn?: boolean;
   addedAt?: string;
+  /** the kitchen ticked this dish ready while the rest of the order still cooks */
+  readyAt?: string;
+  /** that dish went to the table ahead of the rest */
+  servedAt?: string;
+}
+
+export interface CancelledLine extends OrderLine {
+  cancelledAt: string;
+  by: string;
+  reason?: string;
+  /** who said yes (when someone else asked) */
+  approvedBy?: string;
+}
+
+/** "Please cancel": the whole order (no line), or some of one dish. */
+export interface CancelRequest {
+  id: string;
+  by: string;
+  at: string;
+  reason?: string;
+  line?: { idx: number; itemId: string; name: string; qty: number };
 }
 
 export interface Order {
@@ -284,6 +305,13 @@ export interface Order {
   /** "guest": the guest cancelled it from their phone before the kitchen started */
   cancelledBy?: "guest";
   cancelledAt?: string;
+  /** who cancelled it on the team, and why */
+  cancelledName?: string;
+  cancelReason?: string;
+  /** dishes taken off this order (no longer on the bill, in stock use or reports) */
+  cancelledLines?: CancelledLine[];
+  /** someone asked to cancel the order or one dish: waits for a person the owner trusts with cancels */
+  cancelRequest?: CancelRequest;
   confirmedBy?: string; // who confirmed the payment
   priority?: boolean;
   outletId?: string; // which outlet took the order

@@ -35,6 +35,19 @@ export default function InsightsPage() {
       amount: cancelled.reduce((s, o) => s + billOf(o), 0), href: "/app/orders",
     });
   }
+  // dishes taken off orders (not whole orders)
+  const dishOffs = week.filter((o) => o.status !== "cancelled").flatMap((o) => o.cancelledLines ?? []);
+  if (dishOffs.length) {
+    const by = new Map<string, number>();
+    dishOffs.forEach((l) => by.set(l.by, (by.get(l.by) ?? 0) + l.qty));
+    const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    alerts.push({
+      key: "dishvoid", icon: <Trash2 size={18} />, tone: dishOffs.length >= 5 ? "rose" : "saffron",
+      title: L("{0} dishes cancelled from orders", dishOffs.reduce((s, l) => s + l.qty, 0)),
+      detail: L("Most by {0} ({1}). Open the order to see each reason.", top[0], top[1]),
+      amount: Math.round(dishOffs.reduce((s, l) => s + l.qty * l.price, 0)), href: "/app/orders",
+    });
+  }
   const discounted = paid(week).map((o) => ({ o, off: billOf(o) - paidAmount(o) })).filter((x) => x.off > 0);
   if (discounted.length)
     alerts.push({

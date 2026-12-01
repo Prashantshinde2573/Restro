@@ -17,10 +17,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFresh } from "@/lib/store";
 import { inOutlet } from "@/lib/access";
-import { createdHere, inKitchen, payingOnline, paymentsText, pendingClaims, useCan, useCanConfirm, useAllFeedback, useCurrentOutlet, useMe, useOrders, useOutlets } from "@/lib/live";
+import { createdHere, inKitchen, payingOnline, readyToServe, paymentsText, pendingClaims, useCan, useCanConfirm, useAllFeedback, useCurrentOutlet, useMe, useOrders, useOutlets } from "@/lib/live";
 import { orderWhere, useAllTables } from "@/lib/tables";
 import { pushNotice, type Notice } from "./notifications";
 import { useToast } from "./toast";
+import type { Order } from "@/lib/types";
 
 export { chime } from "./sound";
 import { chime, type SoundEvent } from "./sound";
@@ -47,6 +48,7 @@ export function OrderAlerts() {
   const canKitchen = useCan("kitchen");
   const canGuests = useCan("guests");
   const canConfirm = useCanConfirm();
+  const canCancel = useCan("refund");
   const toast = useToast();
   const seenNew = useRef<Set<string> | null>(null);
   const seenBill = useRef<Set<string> | null>(null);
@@ -55,6 +57,8 @@ export function OrderAlerts() {
   const seenReview = useRef<Set<string> | null>(null);
   const seenAddOns = useRef<Map<string, number> | null>(null);
   const seenGuestCancel = useRef<Set<string> | null>(null);
+  const seenDish = useRef<Set<string> | null>(null); // dishes ticked ready ahead of the rest
+  const seenCancel = useRef<{ asks: Set<string>; gone: Map<string, number> } | null>(null); // cancel requests, dishes taken off
   const [ask, setAsk] = useState(false);
   const watching = canSee || canKitchen;
 
@@ -72,6 +76,12 @@ export function OrderAlerts() {
     const readyNow = open.filter((o) => o.status === "ready");
     const addOns = (o: { lines: { addOn?: boolean }[] }) => o.lines.filter((l) => l.addOn).length;
     const guestCancelled = orders.filter((o) => o.status === "cancelled" && o.cancelledBy === "guest");
+    const dishKey = (o: Order, l: { idx: number; readyAt?: string }) => `${o.id}:${l.idx}:${l.readyAt}`;
+    const dishesReady = open.flatMap((o) => readyToServe(o).map((l) => ({ o, l, k: dishKey(o, l) })));
+    if (!seenDish.current) seenDish.current = new Set(dishesReady.map((d) => d.k));
+    if (!seenCancel.current) {
+      seenCancel.current = { asks: new Set(open.flatMap((o) => (o.cancelRequest ? [o.cancelRequest.id] : []))), gone: new Map(orders.map((o) => [o.id, o.cancelledLines?.length ?? 0])) };
+    }
     if (!seenNew.current || !seenBill.current || !seenClaim.current || !seenReady.current || !seenReview.current || !seenAddOns.current || !seenGuestCancel.current) {
       seenGuestCancel.current = new Set(guestCancelled.map((o) => o.id));
       seenAddOns.current = new Map(open.map((o) => [o.id, addOns(o)]));
@@ -140,6 +150,26 @@ export function OrderAlerts() {
       if (canSee) say("order", `Guest cancelled order #${o.number || "—"}`, body, "/app/orders", `Cancelled by guest · ${orderWhere(o, tables)}`);
       else if (canKitchen) say("kitchen", "Order cancelled by the guest", body, "/app/kitchen", `Cancelled · ${orderWhere(o, tables)}`);
     }
+    // someone asked to cancel: the people who can approve it hear about it
+    for (const o of open) {
+      const r = o.cancelRequest;
+      if (!r || seenCancel.current!.asks.has(r.id)) continue;
+      seenCancel.current!.asks.add(r.id);
+      if (!canCancel || !here(o.outletId) || (me && r.by.startsWith(me.name))) continue;
+      const what = r.line ? `${r.line.qty}× ${r.line.name}` : `order #${o.number || "—"}`;
+      say("order", `Cancel request · ${orderWhere(o, tables)}`, `${r.by} wants to cancel ${what}${r.reason ? ` · ${r.reason}` : ""}${outletTag(o.outletId)}`, "/app/orders", `Cancel request · ${orderWhere(o, tables)}`);
+    }
+    // a dish was taken off an order the kitchen is cooking: tell the kitchen
+    for (const o of orders) {
+      const n = o.cancelledLines?.length ?? 0;
+      const was = seenCancel.current!.gone.get(o.id) ?? 0;
+      seenCancel.current!.gone.set(o.id, n);
+      if (n <= was || !here(o.outletId) || !canKitchen || canSee) continue;
+      const k = inKitchen(o).status;
+      if (k !== "accepted" && k !== "preparing" && k !== "ready") continue;
+      const what = o.cancelledLines!.slice(was).map((l) => `${l.qty} ${l.name}`).join(", ");
+      say("kitchen", "Dish cancelled", `${orderWhere(o, tables)} · ${what}`, "/app/kitchen", `Cancelled · ${what} · ${orderWhere(o, tables)}`);
+    }
     // back in the kitchen after an add-on: "ready" alerts again when it's ready again
     for (const id of [...seenReady.current!]) if (!readyNow.some((o) => o.id === id)) seenReady.current!.delete(id);
 
@@ -157,6 +187,17 @@ export function OrderAlerts() {
         seenReady.current!.add(o.id);
         if (path.startsWith("/app/kitchen") || !here(o.outletId)) continue;
         say("ready", "Ready to serve", `${orderWhere(o, tables)} · order #${o.number || "—"}${outletTag(o.outletId)}`, "/app/orders");
+      }
+      // one dish ready while the rest still cooks: serve it now
+      const fresh = dishesReady.filter((d) => !seenDish.current!.has(d.k));
+      fresh.forEach((d) => seenDish.current!.add(d.k));
+      const byOrder = new Map<string, typeof fresh>();
+      for (const d of fresh) byOrder.set(d.o.id, [...(byOrder.get(d.o.id) ?? []), d]);
+      for (const ds of byOrder.values()) {
+        const o = ds[0].o;
+        if (path.startsWith("/app/kitchen") || !here(o.outletId)) continue;
+        const what = ds.map((d) => `${d.l.qty} ${d.l.name}`).join(", ");
+        say("ready", `Ready to serve · ${orderWhere(o, tables)}`, `${what} · order #${o.number || "—"}${outletTag(o.outletId)}`, "/app/orders", `${what} ready · ${orderWhere(o, tables)}`);
       }
     }
 
@@ -191,7 +232,7 @@ export function OrderAlerts() {
     }
 
     if (ping) chime(ping);
-  }, [all, me, outlets, outletNow.id, tables, feedback, path, ready, watching, canSee, canKitchen, canGuests, canConfirm, toast]);
+  }, [all, me, outlets, outletNow.id, tables, feedback, path, ready, watching, canSee, canKitchen, canGuests, canConfirm, canCancel, toast]);
 
   // offer phone/desktop notifications once
   useEffect(() => {
