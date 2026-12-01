@@ -4,6 +4,8 @@ import { gstRate, halfGstLabel, inr } from "@/lib/format";
 import { invoicePdf, rupeesInWords } from "./invoice-pdf";
 import QRCode from "qrcode";
 import { upiUri } from "./upi";
+import { billPrinters, printSlip, reportPrintError } from "@/lib/print/printers";
+import { billSlip } from "@/lib/print/slips";
 import type { OutletSettings, Payment } from "@/lib/types";
 
 export interface ReceiptData {
@@ -22,13 +24,13 @@ export interface ReceiptData {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const methodName = (m: string) => (m === "upi" ? "UPI" : m === "cash" ? "Cash" : m === "card" ? "Card" : m);
-const title = () => (gstRate() > 0 ? "TAX INVOICE" : "BILL");
+export const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const methodName = (m: string) => (m === "upi" ? "UPI" : m === "cash" ? "Cash" : m === "card" ? "Card" : m);
+export const title = () => (gstRate() > 0 ? "TAX INVOICE" : "BILL");
 /** The discount lines of a bill: each with its reason when known. */
-const offLines = (r: ReceiptData) =>
+export const offLines = (r: ReceiptData) =>
   r.discounts?.filter((d) => d.amount > 0).length ? r.discounts.filter((d) => d.amount > 0) : r.totals.discount ? [{ label: "Discount", amount: r.totals.discount }] : [];
-const whenText = (d: Date) => `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+export const whenText = (d: Date) => `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
 
 /** File name for this bill when printed, saved as PDF or shared: "Chai_Point_Cafe_101". */
 export function billFileName(r: Pick<ReceiptData, "settings" | "outletName" | "billNo" | "when">) {
@@ -44,7 +46,7 @@ export function billFileName(r: Pick<ReceiptData, "settings" | "outletName" | "b
 }
 
 /** Still to pay on this bill (nothing once it's paid). */
-const dueOf = (r: ReceiptData) => Math.max(0, Math.round((r.totals.total - r.payments.reduce((a, p) => a + p.amount, 0)) * 100) / 100);
+export const dueOf = (r: ReceiptData) => Math.max(0, Math.round((r.totals.total - r.payments.reduce((a, p) => a + p.amount, 0)) * 100) / 100);
 
 /** A black-and-white UPI QR as SVG for the printed bill: the guest scans it, the exact amount fills in. */
 function payQrSvg(upi: string, payee: string, amount: number) {
@@ -56,6 +58,14 @@ function payQrSvg(upi: string, payee: string, amount: number) {
 }
 
 export function printReceipt(r: ReceiptData) {
+  // a bill printer set up on this device (Bluetooth / USB / serial): straight to it, no print window
+  const set = billPrinters();
+  const direct = set.find((p) => p.kind !== "system");
+  if (direct) {
+    printSlip(direct, (w) => billSlip(r, w), { tapped: true }).catch((e) => reportPrintError(direct, e));
+    return true;
+  }
+  const narrow = set.some((p) => p.kind === "system" && p.paper === 58); // a 58 mm printer through the print window
   const file = billFileName(r);
   const s = r.settings;
   const now = r.when ?? new Date();
@@ -64,9 +74,9 @@ export function printReceipt(r: ReceiptData) {
     .map((l) => `<tr><td class=n>${esc(l.name)}</td><td class=c>${l.qty}</td><td class=r>${money(l.price)}</td><td class=r>${money(l.qty * l.price)}</td></tr>`)
     .join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(file)}</title><style>
-    @page{size:80mm auto;margin:3mm}
+    @page{size:${narrow ? 58 : 80}mm auto;margin:${narrow ? 1.5 : 3}mm}
     *{box-sizing:border-box}
-    body{font:12px/1.4 "Segoe UI",Roboto,Arial,sans-serif;color:#000;width:74mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{font:${narrow ? 10.5 : 12}px/1.4 "Segoe UI",Roboto,Arial,sans-serif;color:#000;width:${narrow ? 54 : 74}mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .center{text-align:center}.sm{font-size:10.5px}.xs{font-size:9.5px;color:#333}
     h1{font-size:17px;margin:0;letter-spacing:.01em}
     .tag{display:inline-block;margin:6px 0 2px;padding:2px 10px;border:1.5px solid #000;border-radius:999px;font-weight:700;font-size:10.5px;letter-spacing:.12em}
