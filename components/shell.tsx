@@ -10,7 +10,8 @@ import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPay
 import { inKitchen, liveCalls, toAccept, sessionActions, useAccount, useCalls, useCurrentOutlet, useMe, useMembers, useOrders, useOutlets, useStock } from "@/lib/live";
 import { cloudConfigured, cloudSignOut, useCloud } from "@/lib/cloud";
 import { PosterNotices, usePosterCount } from "./poster-notices";
-import { useReady } from "@/lib/store";
+import { READ_ONLY_BLOCKED, setReadOnly, useReady } from "@/lib/store";
+import { useToast } from "./toast";
 import { ChangePassword } from "./owner-auth";
 import { Avatar, Button, Pill, Sheet } from "./ui";
 import { TwoStepCard, TwoStepGate } from "./two-step";
@@ -120,7 +121,12 @@ function useNav() {
   const outlet = useCurrentOutlet();
   const { plan } = useAccount();
   const owner = isOwner(me);
+  const ended = usePlanStatus().locked; // plan ended (or paused): old data shows; New order is locked
   const state = (href: string): NavState | null => {
+    const v = stateOf(href);
+    return v && ended && href === "/app/pos" ? "locked" : v;
+  };
+  const stateOf = (href: string): NavState | null => {
     const r = routeFor(href);
     if (!r) return "ok"; // home
     if (href === "/app/attendance" && !onPayroll(me)) return null; // the owner, and sub admins the owner doesn't pay through the app
@@ -445,7 +451,8 @@ function TabBar() {
   const backups = ["/app/kitchen", "/app/attendance", "/app/menu", "/app/inventory", "/app/guests", "/app/payroll", "/app/reports"]
     .map((h) => allItems.find((i) => i.href === h))
     .filter((i): i is NavItem => !!i);
-  const myTabs = [...tabs, ...backups].filter((tb) => state(tb.href) === "ok").slice(0, 4);
+  const planEnded = usePlanStatus().locked;
+  const myTabs = [...tabs, ...backups].filter((tb) => state(tb.href) === "ok" || (planEnded && state(tb.href) === "locked")).slice(0, 4);
   const moreItems = [...navGroups.flatMap((g) => g.items), { href: "/app/settings", key: "settings" as TKey, icon: Settings, state: "ok" as NavState }, { href: "/app/whats-new", key: "whatsNew" as TKey, icon: Gift, state: "ok" as NavState }].filter(
     (i) => !myTabs.some((tb) => tb.href === i.href),
   );
@@ -465,7 +472,7 @@ function TabBar() {
             return (
               <Link key={it.href} href={it.href} className="relative flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2">
                 <Icon size={23} strokeWidth={active ? 2.2 : 1.7} className={active ? "text-jade" : dark ? "text-white/55" : "text-faint"} />
-                {!!badgeOf(it.href) && <Bubble n={badgeOf(it.href)!} className="right-[calc(50%-20px)] top-1" />}
+                {planEnded && it.href === "/app/pos" ? <Lock size={11} className="absolute right-[calc(50%-18px)] top-1.5 text-faint" /> : !!badgeOf(it.href) && <Bubble n={badgeOf(it.href)!} className="right-[calc(50%-20px)] top-1" />}
                 <span className={clsx("text-[10.5px] font-medium", active ? "text-jade" : dark ? "text-white/55" : "text-faint")}>{t(it.key)}</span>
               </Link>
             );
@@ -532,6 +539,20 @@ function RouteGate({ children }: { children: ReactNode }) {
   const { plan } = useAccount();
   const r = routeFor(path);
   const membersReady = useReady("members");
+  const ended = usePlanStatus();
+  const account = useAccount();
+  // the plan ended (or was paused): old data still shows; a new order can't be taken
+  if (ended.locked && path.startsWith("/app/pos")) {
+    const paused = account.status === "suspended";
+    return (
+      <div className="flex min-h-[70dvh] flex-col items-center justify-center px-6 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose"><Lock size={24} /></span>
+        <h1 className="mt-4 text-[22px] font-semibold">{paused ? L("Your account is paused") : L("Your plan has ended")}</h1>
+        <p className="mt-1 max-w-sm text-[15px] text-muted">{L("New orders are off until the plan is renewed. Your old data is safe and you can still see it.")}</p>
+        {isOwner(me) ? <Button className="mt-5" onClick={() => openPlanSheet()}>{L("Renew plan")}</Button> : <Pill tone="neutral" className="mt-4">{L("Please ask the owner to renew.")}</Pill>}
+      </div>
+    );
+  }
   if (!r) return <>{children}</>;
   // who you are isn't known for a moment after opening: wait, don't say "No access"
   if (!me && !membersReady) return <FullLoader />;
@@ -586,12 +607,10 @@ const signOutAndLeave = async () => {
   window.location.href = "/login";
 };
 
-/** Only signed-in owner/staff of an active restaurant get past here. */
+/** Only signed-in owner/staff get past here (an ended plan still opens: every screen shows a lock). */
 function AuthGate({ children }: { children: ReactNode }) {
   const cloud = useCloud();
   const me = useMe();
-  const account = useAccount();
-  const plan = usePlanStatus();
   const router = useRouter();
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -619,31 +638,6 @@ function AuthGate({ children }: { children: ReactNode }) {
         <h1 className="text-[22px] font-semibold">{L("No restaurant on this login")}</h1>
         <p className="mt-2 text-[15px] text-muted">{cloud.email} {L("isn't linked to a restaurant. Ask Restropi support to set up your restaurant.")}</p>
         <Button variant="plain" className="mt-6 !bg-sunken" onClick={signOutAndLeave}>{L("Sign out")}</Button>
-      </Centered>
-    );
-  }
-  if (cloud.status === "ready" && (cloud.role === "owner" || cloud.role === "staff") && account.status !== "suspended" && plan.locked && account.name) {
-    return (
-      <Centered>
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose"><Lock size={24} /></span>
-        <h1 className="mt-4 text-[22px] font-semibold">{L("The")} {PLAN_NAME[account.plan]} {L("plan has ended")}</h1>
-        <p className="mt-2 text-[15px] text-muted">
-          {account.name || L("This restaurant")}{L("'s plan ended on")} {dateIN(account.renewsAt)}{account.graceUntil ? L(" and the grace period on {0}", dateIN(account.graceUntil)) : ""}{L(". Billing and the QR menu are off until it's renewed. Your data is safe.")}</p>
-        {cloud.role === "owner" ? <Button className="mt-6" onClick={() => openPlanSheet()}>{L("Renew plan")}</Button> : <p className="mt-4 text-[14px] text-muted">{L("Please ask the owner to renew.")}</p>}
-        <Button variant="plain" className="mt-3 !bg-sunken" onClick={signOutAndLeave}>{L("Sign out")}</Button>
-        {cloud.role === "owner" && <PlanSheet />}
-      </Centered>
-    );
-  }
-  if (cloud.status === "ready" && (cloud.role === "owner" || cloud.role === "staff") && account.status === "suspended") {
-    return (
-      <Centered>
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose"><Lock size={24} /></span>
-        <h1 className="mt-4 text-[22px] font-semibold">{account.name || L("This restaurant")} {L("is paused")}</h1>
-        <p className="mt-2 text-[15px] text-muted">{L("Billing, orders and the QR menu are off for now. Renew the plan to turn it back on. Your data is safe.")}</p>
-        {cloud.role === "owner" && <Button className="mt-6" onClick={() => openPlanSheet()}>{L("Renew plan")}</Button>}
-        <Button variant="plain" className="mt-3 !bg-sunken" onClick={signOutAndLeave}>{L("Sign out")}</Button>
-        {cloud.role === "owner" && <PlanSheet />}
       </Centered>
     );
   }
@@ -713,26 +707,77 @@ function AppFrame({ children }: { children: ReactNode }) {
           <ClientOnly>
             <MobileTopBar />
             <div aria-hidden className="h-3 lg:hidden" />
+            <PlanEndedBar />
             <RenewBanner />
             <PlanNotice />
             <RouteGate>{children}</RouteGate>
             <PlanSheet />
-            <OrderAlerts />
-            <PrintAgent />
-            <GatewayBooking />
-            <WaAuto />
-            <CallAlerts />
-            <CleanAlerts />
-            <TableJanitor />
-            <WaiterCallBar />
             <HelpSheet />
-            <OwnerPosterNotices />
+            <LiveHelpers />
           </ClientOnly>
         </div>
       </main>
       <ClientOnly fallback={null}>
         <TabBar />
       </ClientOnly>
+    </div>
+  );
+}
+
+/** Order alerts, printing, WhatsApp and table helpers: only while the plan is on. */
+function LiveHelpers() {
+  if (usePlanStatus().locked) return null;
+  return (
+    <>
+      <OrderAlerts />
+      <PrintAgent />
+      <GatewayBooking />
+      <WaAuto />
+      <CallAlerts />
+      <CleanAlerts />
+      <TableJanitor />
+      <WaiterCallBar />
+      <OwnerPosterNotices />
+    </>
+  );
+}
+
+/** Top of every screen when the plan has ended (or the account is paused). */
+function PlanEndedBar() {
+  const st = usePlanStatus();
+  const account = useAccount();
+  const me = useMe();
+  const toast = useToast();
+  // nothing new is saved while the plan is off; say so when someone tries
+  setReadOnly(st.locked);
+  useEffect(() => {
+    setReadOnly(st.locked);
+    if (!st.locked) return;
+    let last = 0;
+    const f = () => {
+      if (Date.now() - last < 2500) return;
+      last = Date.now();
+      // after the screen's own message ("Saved"…), so this one is what stays on screen
+      window.setTimeout(() => toast(L("Plan ended · renew to make changes")), 60);
+    };
+    window.addEventListener(READ_ONLY_BLOCKED, f);
+    return () => window.removeEventListener(READ_ONLY_BLOCKED, f);
+  }, [st.locked, toast]);
+  if (!st.locked) return null;
+  const paused = account.status === "suspended";
+  return (
+    <div role="alert" className="mx-3 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-group bg-rose px-4 py-3 text-white lg:mx-6 lg:mt-3">
+      <Lock size={17} className="shrink-0" />
+      <p className="min-w-0 flex-1 text-[14px] leading-snug">
+        <b>{paused ? L("Your account is paused.") : L("Your plan has ended.")}</b>{" "}
+        {!paused && <span className="text-white/85">{L("Ended on {0}.", dateIN(account.graceUntil && new Date(account.graceUntil) > new Date(account.renewsAt) ? account.graceUntil : account.renewsAt))} </span>}
+        <span className="text-white/85">{L("You can see your old data. New orders and changes are off until it's renewed.")}</span>
+      </p>
+      {isOwner(me) ? (
+        <button onClick={() => openPlanSheet()} className="h-9 shrink-0 rounded-full bg-white px-4 text-[13.5px] font-semibold text-rose">{L("Renew plan")}</button>
+      ) : (
+        <span className="text-[13px] text-white/85">{L("Ask the owner to renew.")}</span>
+      )}
     </div>
   );
 }

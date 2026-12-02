@@ -40,6 +40,17 @@ export function setRemoteWriter(w: Writer | null) {
   writer = w;
 }
 
+/**
+ * Read-only mode (the plan ended): old data still shows, but nothing new is saved — a change to
+ * any cloud list is refused and the app is told (it shows "Renew to do this").
+ */
+let readOnly = false;
+export const READ_ONLY_BLOCKED = "restropi:read-only";
+export function setReadOnly(v: boolean) {
+  readOnly = v;
+}
+export const isReadOnly = () => readOnly;
+
 const hydrators: (() => void)[] = [];
 
 export function createStore<T>(initial: T, key?: string, remote?: RemoteSpec): Store<T> {
@@ -86,6 +97,10 @@ export function createStore<T>(initial: T, key?: string, remote?: RemoteSpec): S
   return {
     get: () => state,
     set(next: T) {
+      if (readOnly && binding && writer) {
+        if (typeof window !== "undefined") window.dispatchEvent(new Event(READ_ONLY_BLOCKED));
+        return;
+      }
       const prev = state;
       state = next;
       if (key && (local || deviceOnly)) {
