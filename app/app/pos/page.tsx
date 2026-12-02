@@ -428,6 +428,11 @@ function PosScreen() {
         onClose={() => setPay(false)}
         subtotal={chargeAmount}
         label={label}
+        // a guest who ordered from the table QR gave a name and number: fill them in for the bill
+        guest={(() => {
+          const o = getOrders().find((x) => (type === "dine-in" ? !!tb && x.tableId === tb.id && (x.partyId ?? "A") === (pty?.id ?? party ?? "A") : sentIds.includes(x.id)) && x.status !== "paid" && x.status !== "cancelled" && x.guestPhone);
+          return o ? { name: o.customer, phone: o.guestPhone } : undefined;
+        })()}
         lines={[
           ...getOrders()
             .filter((o) => (type === "dine-in" ? !!tb && o.tableId === tb.id && (o.partyId ?? "A") === (pty?.id ?? party ?? "A") : sentIds.includes(o.id)) && o.status !== "paid" && o.status !== "cancelled")
