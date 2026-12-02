@@ -10,7 +10,8 @@ import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPay
 import { inKitchen, liveCalls, toAccept, sessionActions, useAccount, useCalls, useCurrentOutlet, useMe, useMembers, useOrders, useOutlets, useStock } from "@/lib/live";
 import { cloudConfigured, cloudSignOut, useCloud } from "@/lib/cloud";
 import { PosterNotices, usePosterCount } from "./poster-notices";
-import { useReady } from "@/lib/store";
+import { READ_ONLY_BLOCKED, setReadOnly, useReady } from "@/lib/store";
+import { useToast } from "./toast";
 import { ChangePassword } from "./owner-auth";
 import { Avatar, Button, Pill, Sheet } from "./ui";
 import { TwoStepCard, TwoStepGate } from "./two-step";
@@ -120,10 +121,10 @@ function useNav() {
   const outlet = useCurrentOutlet();
   const { plan } = useAccount();
   const owner = isOwner(me);
-  const ended = usePlanStatus().locked; // plan ended (or paused): every tab shows, with a lock
+  const ended = usePlanStatus().locked; // plan ended (or paused): old data shows; New order is locked
   const state = (href: string): NavState | null => {
     const v = stateOf(href);
-    return v && ended ? "locked" : v;
+    return v && ended && href === "/app/pos" ? "locked" : v;
   };
   const stateOf = (href: string): NavState | null => {
     const r = routeFor(href);
@@ -471,7 +472,7 @@ function TabBar() {
             return (
               <Link key={it.href} href={it.href} className="relative flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2">
                 <Icon size={23} strokeWidth={active ? 2.2 : 1.7} className={active ? "text-jade" : dark ? "text-white/55" : "text-faint"} />
-                {planEnded ? <Lock size={11} className="absolute right-[calc(50%-18px)] top-1.5 text-faint" /> : !!badgeOf(it.href) && <Bubble n={badgeOf(it.href)!} className="right-[calc(50%-20px)] top-1" />}
+                {planEnded && it.href === "/app/pos" ? <Lock size={11} className="absolute right-[calc(50%-18px)] top-1.5 text-faint" /> : !!badgeOf(it.href) && <Bubble n={badgeOf(it.href)!} className="right-[calc(50%-20px)] top-1" />}
                 <span className={clsx("text-[10.5px] font-medium", active ? "text-jade" : dark ? "text-white/55" : "text-faint")}>{t(it.key)}</span>
               </Link>
             );
@@ -540,14 +541,14 @@ function RouteGate({ children }: { children: ReactNode }) {
   const membersReady = useReady("members");
   const ended = usePlanStatus();
   const account = useAccount();
-  // the plan ended (or was paused): the app opens, every screen shows a lock
-  if (ended.locked) {
+  // the plan ended (or was paused): old data still shows; a new order can't be taken
+  if (ended.locked && path.startsWith("/app/pos")) {
     const paused = account.status === "suspended";
     return (
       <div className="flex min-h-[70dvh] flex-col items-center justify-center px-6 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose"><Lock size={24} /></span>
         <h1 className="mt-4 text-[22px] font-semibold">{paused ? L("Your account is paused") : L("Your plan has ended")}</h1>
-        <p className="mt-1 max-w-sm text-[15px] text-muted">{L("Renew the plan to use this again. Your data is safe.")}</p>
+        <p className="mt-1 max-w-sm text-[15px] text-muted">{L("New orders are off until the plan is renewed. Your old data is safe and you can still see it.")}</p>
         {isOwner(me) ? <Button className="mt-5" onClick={() => openPlanSheet()}>{L("Renew plan")}</Button> : <Pill tone="neutral" className="mt-4">{L("Please ask the owner to renew.")}</Pill>}
       </div>
     );
@@ -746,6 +747,22 @@ function PlanEndedBar() {
   const st = usePlanStatus();
   const account = useAccount();
   const me = useMe();
+  const toast = useToast();
+  // nothing new is saved while the plan is off; say so when someone tries
+  setReadOnly(st.locked);
+  useEffect(() => {
+    setReadOnly(st.locked);
+    if (!st.locked) return;
+    let last = 0;
+    const f = () => {
+      if (Date.now() - last < 2500) return;
+      last = Date.now();
+      // after the screen's own message ("Saved"…), so this one is what stays on screen
+      window.setTimeout(() => toast(L("Plan ended · renew to make changes")), 60);
+    };
+    window.addEventListener(READ_ONLY_BLOCKED, f);
+    return () => window.removeEventListener(READ_ONLY_BLOCKED, f);
+  }, [st.locked, toast]);
   if (!st.locked) return null;
   const paused = account.status === "suspended";
   return (
@@ -754,7 +771,7 @@ function PlanEndedBar() {
       <p className="min-w-0 flex-1 text-[14px] leading-snug">
         <b>{paused ? L("Your account is paused.") : L("Your plan has ended.")}</b>{" "}
         {!paused && <span className="text-white/85">{L("Ended on {0}.", dateIN(account.graceUntil && new Date(account.graceUntil) > new Date(account.renewsAt) ? account.graceUntil : account.renewsAt))} </span>}
-        <span className="text-white/85">{L("Everything is locked until it's renewed.")}</span>
+        <span className="text-white/85">{L("You can see your old data. New orders and changes are off until it's renewed.")}</span>
       </p>
       {isOwner(me) ? (
         <button onClick={() => openPlanSheet()} className="h-9 shrink-0 rounded-full bg-white px-4 text-[13.5px] font-semibold text-rose">{L("Renew plan")}</button>

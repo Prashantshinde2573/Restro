@@ -1815,4 +1815,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Ended on {0}.": ["{0} ला संपला.", "{0} को खत्म हुआ।"],
   "Everything is locked until it's renewed.": ["रिन्यू होईपर्यंत सगळं लॉक आहे.", "रिन्यू होने तक सब लॉक है।"],
   "Ask the owner to renew.": ["मालकाला रिन्यू करायला सांगा.", "मालिक से रिन्यू करने को कहें।"],
+  "New orders are off until the plan is renewed. Your old data is safe and you can still see it.": ["प्लॅन रिन्यू होईपर्यंत नवीन ऑर्डर बंद आहेत. तुमचा जुना डेटा सुरक्षित आहे आणि तुम्ही तो पाहू शकता.", "प्लान रिन्यू होने तक नए ऑर्डर बंद हैं। आपका पुराना डेटा सुरक्षित है और आप उसे देख सकते हैं।"],
+  "You can see your old data. New orders and changes are off until it's renewed.": ["जुना डेटा पाहता येईल. रिन्यू होईपर्यंत नवीन ऑर्डर आणि बदल बंद आहेत.", "पुराना डेटा देख सकते हैं। रिन्यू होने तक नए ऑर्डर और बदलाव बंद हैं।"],
+  "Plan ended · renew to make changes": ["प्लॅन संपला · बदल करण्यासाठी रिन्यू करा", "प्लान खत्म · बदलाव के लिए रिन्यू करें"],
 };
