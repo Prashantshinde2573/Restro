@@ -16,7 +16,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // search pages that were removed (23 Nov 2026): send old links to the homepage
   async redirects() {
-    return ["restaurant-billing-software", "qr-code-ordering", "kot-software", "cafe-billing-software", "restaurant-inventory-software", "restaurant-pos-pune"].map((s) => ({ source: `/${s}`, destination: "/", permanent: true }));
+    return [
+      // one address for Google: www.restropi.com → restropi.com, permanently (308), same path
+      { source: "/:path*", has: [{ type: "host" as const, value: "www.restropi.com" }], destination: "https://restropi.com/:path*", permanent: true },
+      ...["restaurant-billing-software", "qr-code-ordering", "kot-software", "cafe-billing-software", "restaurant-inventory-software", "restaurant-pos-pune"].map((s) => ({ source: `/${s}`, destination: "/", permanent: true })),
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

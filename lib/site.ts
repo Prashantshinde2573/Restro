@@ -1,6 +1,8 @@
 // The public website: its address and how it describes itself to search engines and link previews.
 // NEXT_PUBLIC_SITE_URL on Vercel can change the address (e.g. a preview domain); no trailing slash.
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.restropi.com").replace(/\/$/, "");
+// The live site answers on restropi.com (www.restropi.com redirects there), so every link Google
+// sees (canonical, sitemap, structured data) must say restropi.com, or it won't index the pages.
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://restropi.com").replace(/\/$/, "").replace("://www.restropi.com", "://restropi.com");
 export const SITE_NAME = "Restropi";
 /** Restropi on Instagram (footer icon, mobile menu, and "sameAs" for Google). */
 export const INSTAGRAM_URL = "https://www.instagram.com/restropi.com_";

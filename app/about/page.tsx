@@ -7,6 +7,7 @@ import { MobileCta, SiteFooter, SiteNav } from "@/components/site/chrome";
 import { HelpChat } from "@/components/site/chat";
 import { IconArrow } from "@/components/site/icons";
 import { SiteMotion } from "@/components/site/motion";
+import { JsonLd } from "@/components/site/json-ld";
 import { INSTAGRAM_URL, SITE_NAME, SITE_URL, pageMeta } from "@/lib/site";
 
 const TITLE = "About us · restaurant software from Pune";
@@ -57,6 +58,7 @@ export default function About() {
       <div className="min-h-dvh overflow-x-clip bg-canvas">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
         <SiteNav />
+        <JsonLd page="about" />
         <main>
           {/* hero: brand band with the title; the photo row sits half on the band, half below */}
           <section className="relative">
