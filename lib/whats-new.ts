@@ -14,6 +14,30 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-03-google-reviews",
+    date: "2026-12-03",
+    tag: "new",
+    title: { en: "Happy guests can review you on Google", mr: "खूश ग्राहक Google वर review देऊ शकतात", hi: "खुश ग्राहक Google पर review दे सकते हैं" },
+    points: {
+      en: [
+        "Settings → Restaurant: paste your Google review link (Google Business Profile → Ask for reviews).",
+        "A guest who gives 4 or 5 stars after paying sees “Post a review on Google”. What they wrote is copied, so they paste and post from their own Google account.",
+        "1 to 3 stars still come only to you, privately.",
+      ],
+      mr: [
+        "Settings → Restaurant: तुमची Google review लिंक पेस्ट करा (Google Business Profile → Ask for reviews).",
+        "पैसे भरल्यावर 4 किंवा 5 स्टार देणाऱ्या ग्राहकाला “Google वर review द्या” दिसतं. त्याने लिहिलेलं कॉपी होतं, तो स्वतःच्या Google account मधून पेस्ट करून पोस्ट करतो.",
+        "1 ते 3 स्टार आधीसारखेच फक्त तुम्हाला, खाजगी येतात.",
+      ],
+      hi: [
+        "Settings → Restaurant: अपना Google review लिंक पेस्ट करें (Google Business Profile → Ask for reviews).",
+        "पेमेंट के बाद 4 या 5 स्टार देने वाले ग्राहक को “Google पर review दें” दिखता है। उसका लिखा कॉपी हो जाता है, वह अपने Google account से पेस्ट करके पोस्ट करता है।",
+        "1 से 3 स्टार पहले की तरह सिर्फ आपको, निजी रूप से आते हैं।",
+      ],
+    },
+    href: "/app/settings",
+  },
+  {
     id: "2026-12-01-printers",
     date: "2026-12-01",
     tag: "new",

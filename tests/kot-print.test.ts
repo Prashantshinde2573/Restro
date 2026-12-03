@@ -111,3 +111,15 @@ describe("printed in English, plain text", () => {
     expect(s).not.toMatch(/[^\x00-\x7F]/);
   });
 });
+
+import { googleReviewLink } from "@/lib/live";
+describe("Google review link", () => {
+  it("takes only Google's own addresses", () => {
+    expect(googleReviewLink("https://g.page/r/CabcXYZ/review")).toBe("https://g.page/r/CabcXYZ/review");
+    expect(googleReviewLink("search.google.com/local/writereview?placeid=abc")).toContain("https://search.google.com/local/writereview");
+    expect(googleReviewLink("https://maps.app.goo.gl/xyz")).toBeTruthy();
+    expect(googleReviewLink("https://evil.com/g.page")).toBeNull();
+    expect(googleReviewLink("http://g.page/r/x")).toBeNull();
+    expect(googleReviewLink("")).toBeNull();
+  });
+});

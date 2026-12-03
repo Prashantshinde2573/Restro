@@ -33,7 +33,7 @@ import { CouponBox, PayPanel, ThankYou, guestCouponOff } from "@/components/gues
 import { GuestCountScreen } from "@/components/guest-count";
 import { gstRate, halfGstLabel, inr, minutesSince } from "@/lib/format";
 import { capacity, isShared, joinedName, tableActions, useAllTables } from "@/lib/tables";
-import { callActions, cloudConfigured, currentOutletId, guestCanCancel, feedbackActions, liveCalls, useCalls, guestActions, orderActions, orderingOpen, sessionActions, useAccount, useAllMenu, useCategories, useFeature, useMenu, useOrders, useSettings } from "@/lib/live";
+import { callActions, googleReviewLink, cloudConfigured, currentOutletId, guestCanCancel, feedbackActions, liveCalls, useCalls, guestActions, orderActions, orderingOpen, sessionActions, useAccount, useAllMenu, useCategories, useFeature, useMenu, useOrders, useSettings } from "@/lib/live";
 import { useReady } from "@/lib/store";
 import { cloudSignOut, ensureGuest, gatewayFor, guestCoupon, guestCouponsOn, guestStamps, payStatus, reloadLists, useCloud, type GatewayInfo, type GuestCoupon } from "@/lib/cloud";
 import { payOnline } from "@/lib/gateway-checkout";
@@ -473,6 +473,7 @@ export default function GuestOrder() {
           place: settings.name, logo: settings.logo ?? "", name: guest?.name ?? "", payments: mergePayments(pays), orderNo: orderNo ?? 0, lang, rid: cloud.rid ?? "", at: Date.now(),
           ...(stampProg ? { stampProg, stampsHave: myStamps } : {}),
           outletId: t?.outletId ?? currentOutletId() ?? "",
+          googleReview: googleReviewLink(settings.googleReview) ?? "",
         }),
       );
     } catch {}
@@ -1711,6 +1712,7 @@ export default function GuestOrder() {
           orderNo={thanksOrder?.number || thanks.orderNo || undefined}
           token={thanks.token ? thanksOrder?.number || thanks.orderNo || undefined : undefined}
           lang={lang}
+          googleReview={googleReviewLink(settings.googleReview)}
           onRate={(stars, text) =>
             feedbackActions.add({ customer: guest?.name ?? "Guest", stars, text: text || (stars >= 4 ? "Loved it" : "Not happy"), routed: stars >= 4 ? "google" : "private" })
           }
