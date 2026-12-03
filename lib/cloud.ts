@@ -1292,12 +1292,20 @@ export async function waMessages(limit = 50): Promise<WaMessage[]> {
 /* ---------------- festival posters ---------------- */
 import type { OwnerPosters, PosterOffer, PosterDetails, PosterPhase } from "./posters";
 async function postersCall<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const send = (token?: string) =>
+    fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
   const { data } = await sb().auth.getSession();
-  const r = await fetch(path, {
-    method: body ? "POST" : "GET",
-    headers: { "content-type": "application/json", ...(data.session ? { authorization: `Bearer ${data.session.access_token}` } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  let r = await send(data.session?.access_token);
+  if (r.status === 401) {
+    // the login's pass went stale on this device: get a fresh one and try once more
+    const { data: fresh } = await sb().auth.refreshSession().catch(() => ({ data: { session: null } }));
+    if (fresh.session) r = await send(fresh.session.access_token);
+    if (r.status === 401) throw new Error("Your login has expired on this device. Please sign out and sign in again.");
+  }
   const j = (await r.json().catch(() => ({}))) as T & { error?: string };
   if (r.status === 503) throw new Error("Add SUPABASE_SERVICE_ROLE_KEY in Vercel to use festival posters.");
   if (!r.ok) throw new Error(j.error ?? "Something went wrong");
