@@ -2,7 +2,7 @@
 // Only the owner (two-step code passed when it's on). Offers only on Growth and up.
 import { env, log } from "@/lib/server/env";
 import { json, sameSite } from "@/lib/server/http";
-import { admin, caller } from "@/lib/server/supabase-admin";
+import { admin, caller, isPlatformAdmin } from "@/lib/server/supabase-admin";
 import { ownerPosters } from "@/lib/server/posters";
 import { canOffer, cleanOffer, phaseOf } from "@/lib/posters";
 
@@ -21,7 +21,12 @@ async function ownerRid(req: Request) {
 export async function GET(req: Request) {
   if (!env.serviceKey) return json({ error: "not_configured" }, 503);
   const who = await ownerRid(req);
-  if (!who) return json({ error: "Only the owner can see festival posters" }, 403);
+  if (!who) {
+    // a Restropi admin opening the app sees why (they aren't this restaurant's owner)
+    const me = await caller(req);
+    if (me && (await isPlatformAdmin(me))) return json({ error: "You're signed in as the Restropi admin. Sign in with the restaurant owner's account to see its posters." }, 403);
+    return json({ error: "Only the owner can see festival posters" }, 403);
+  }
   try {
     return json(await ownerPosters(who.rid));
   } catch (e) {
