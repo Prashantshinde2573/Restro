@@ -22,6 +22,7 @@ import {
   settingsActions,
   useAccount,
   useCan,
+  googleReviewLink,
   useAllCategories,
   useCategories,
   useCurrentOutlet,
@@ -229,6 +230,12 @@ export default function SettingsPage() {
                 <button type="button" onClick={() => setHours("", "")} className="mt-1 text-[13px] font-semibold text-muted underline underline-offset-4">{L("Clear opening hours")}</button>
               )}
             </div>
+            <Field
+              label={L("Google review link")}
+              hint={draft.googleReview && !googleReviewLink(draft.googleReview) ? L("Paste the link from Google (it starts with g.page or google.com).") : L("Google Business Profile → Ask for reviews → copy the link. Guests who give 4 or 5 stars can post their review on Google in one tap.")}
+            >
+              <input className={inputCls} inputMode="url" placeholder="https://g.page/r/…/review" value={draft.googleReview ?? ""} onChange={(e) => setDraft({ ...draft, googleReview: e.target.value.trim() })} />
+            </Field>
             <Field label={L("Message at the bottom of the bill")}><input className={inputCls} placeholder={L("Thank you! Visit again")} value={draft.billFooter ?? ""} onChange={(e) => setDraft({ ...draft, billFooter: e.target.value })} /></Field>
             <Field label={L("GST on bills")} hint={L("Most restaurants and cafés charge 5%. Choose 0% if this outlet isn't GST-registered.")}>
               <Segmented

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ThankYou } from "@/components/guest-pay";
 import { FullLoader } from "@/components/loader";
 import { tx, type GuestLang as Lang } from "@/lib/guest-lang";
-import { cloudConfigured, feedbackActions } from "@/lib/live";
+import { cloudConfigured, feedbackActions, googleReviewLink } from "@/lib/live";
 import { guestStampsFor, guestUpsert } from "@/lib/cloud";
 import { StampCard } from "@/components/stamps";
 import { liveStamps } from "@/lib/stamps";
@@ -13,7 +13,7 @@ import { useParams } from "next/navigation";
 import { QrCode } from "lucide-react";
 import type { Payment } from "@/lib/types";
 
-type Saved = { place: string; logo: string; name: string; payments: Payment[]; orderNo: number; lang: Lang; rid: string; at: number; stampProg?: StampProgram; stampsHave?: number | null; outletId?: string };
+type Saved = { place: string; logo: string; name: string; payments: Payment[]; orderNo: number; lang: Lang; rid: string; at: number; stampProg?: StampProgram; stampsHave?: number | null; outletId?: string; googleReview?: string };
 
 /**
  * After the bill is paid the guest lands here, on its own page. The menu is closed for this visit:
@@ -78,6 +78,7 @@ export default function GuestThanks() {
       payments={saved.payments ?? []}
       orderNo={saved.orderNo || undefined}
       lang={saved.lang ?? "en"}
+      googleReview={googleReviewLink(saved.googleReview)}
       stamp={saved.stampProg && have != null ? (
         <StampCard
           compact

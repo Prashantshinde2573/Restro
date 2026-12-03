@@ -258,7 +258,10 @@ export function ThankYou({
   onClose,
   children,
   stamp,
+  googleReview,
 }: {
+  /** the restaurant's Google review link: a happy guest can post their own review there */
+  googleReview?: string | null;
   /** the guest's stamp card, shown under the rating */
   stamp?: ReactNode;
   /** the visit is over (own page): no "Done", ask to scan the QR to order again */
@@ -388,6 +391,30 @@ export function ThankYou({
               <span className="text-[34px]" aria-hidden>{stars >= 4 ? "💚" : "🙏"}</span>
               <div className="mt-1 text-[16px] font-semibold">{tx(lang, "Thanks for the rating!", "रेटिंगबद्दल धन्यवाद!")}</div>
               <p className="mt-0.5 text-[13.5px] text-muted">{tx(lang, "The restaurant reads every one.", "रेस्टॉरंट प्रत्येक रेटिंग वाचतं.")}</p>
+              {stars >= 4 && googleReview && (
+                // their own review, from their own Google account: we only copy the words and open the page
+                <div className="mt-4 w-full rounded-ctl bg-canvas p-3.5 text-left">
+                  <div className="text-[14.5px] font-semibold">{tx(lang, "Liked it? Tell others on Google", "आवडलं? Google वर इतरांनाही सांगा")}</div>
+                  <p className="mt-0.5 text-[12.5px] text-muted">
+                    {text.trim()
+                      ? tx(lang, "Your words are copied. Paste them on Google, give the stars and post.", "तुमचे शब्द कॉपी झाले. Google वर पेस्ट करा, स्टार द्या आणि पोस्ट करा.")
+                      : tx(lang, "It takes a few seconds and helps this restaurant a lot.", "काही सेकंद लागतात आणि रेस्टॉरंटला खूप मदत होते.")}
+                  </p>
+                  <a
+                    href={googleReview}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      try {
+                        if (text.trim()) void navigator.clipboard?.writeText(text.trim());
+                      } catch {}
+                    }}
+                    className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-ink text-[15px] font-semibold text-canvas active:scale-[.98]"
+                  >
+                    <Star size={17} className="fill-saffron text-saffron" /> {tx(lang, "Post a review on Google", "Google वर review द्या")}
+                  </a>
+                </div>
+              )}
             </div>
           ) : (
             <>

@@ -1818,4 +1818,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "New orders are off until the plan is renewed. Your old data is safe and you can still see it.": ["प्लॅन रिन्यू होईपर्यंत नवीन ऑर्डर बंद आहेत. तुमचा जुना डेटा सुरक्षित आहे आणि तुम्ही तो पाहू शकता.", "प्लान रिन्यू होने तक नए ऑर्डर बंद हैं। आपका पुराना डेटा सुरक्षित है और आप उसे देख सकते हैं।"],
   "You can see your old data. New orders and changes are off until it's renewed.": ["जुना डेटा पाहता येईल. रिन्यू होईपर्यंत नवीन ऑर्डर आणि बदल बंद आहेत.", "पुराना डेटा देख सकते हैं। रिन्यू होने तक नए ऑर्डर और बदलाव बंद हैं।"],
   "Plan ended · renew to make changes": ["प्लॅन संपला · बदल करण्यासाठी रिन्यू करा", "प्लान खत्म · बदलाव के लिए रिन्यू करें"],
+  "Google review link": ["Google review लिंक", "Google review लिंक"],
+  "Paste the link from Google (it starts with g.page or google.com).": ["Google ची लिंक पेस्ट करा (ती g.page किंवा google.com ने सुरू होते).", "Google का लिंक पेस्ट करें (वह g.page या google.com से शुरू होता है)।"],
+  "Google Business Profile → Ask for reviews → copy the link. Guests who give 4 or 5 stars can post their review on Google in one tap.": ["Google Business Profile → Ask for reviews → लिंक कॉपी करा. 4 किंवा 5 स्टार देणारे ग्राहक एका टॅपमध्ये Google वर review देऊ शकतात.", "Google Business Profile → Ask for reviews → लिंक कॉपी करें। 4 या 5 स्टार देने वाले ग्राहक एक टैप में Google पर review दे सकते हैं।"],
 };

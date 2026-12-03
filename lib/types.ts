@@ -43,6 +43,8 @@ export interface Outlet {
   /** GST on bills: 0.05 (default), 0 when not registered, 0.12 or 0.18. */
   gstRate?: number;
   billFooter?: string; // message at the bottom of the bill
+  /** the outlet's Google review link (Business Profile → Ask for reviews): happy guests post their own review there */
+  googleReview?: string;
   acceptCard?: boolean; // card machine at the counter
   stamps?: StampProgram; // stamp card (loyalty), set by the owner
   sort?: number;
@@ -88,6 +90,7 @@ export interface OutletSettings {
   payAtCounter?: boolean;
   gstRate?: number;
   billFooter?: string; // printed at the bottom of the bill
+  googleReview?: string;
   acceptCard?: boolean;
 }
 
