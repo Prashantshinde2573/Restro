@@ -6,7 +6,7 @@ import { useCloud } from "@/lib/cloud";
 import clsx from "clsx";
 import Link from "next/link";
 import { Check, Clock, LayoutGrid, Link2, LogOut, Merge, Minus, Plus, Printer, QrCode, ReceiptText, Settings2, Smartphone, SprayCan, Unlink, Users, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Empty, Hint, Page, PageHeader, Pill, Segmented, Sheet } from "@/components/ui";
 import { ScanQr } from "@/components/qr";
 import dynamic from "next/dynamic";
@@ -41,12 +41,32 @@ function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChan
   );
 }
 
+/** Table box size: kept on this device. Small shrinks the boxes and their text together. */
+type TileSize = "s" | "m" | "l";
+const SIZE_KEY = "restropi.tableSize";
+const SIZES: Record<TileSize, { cols: string; name: string; info: string; pad: string }> = {
+  s: { cols: "grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8", name: "text-[16px] lg:text-[18px]", info: "text-[10.5px] lg:text-[11.5px]", pad: "rounded-[16px] p-2 lg:p-2.5" },
+  m: { cols: "grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5", name: "text-[22px] lg:text-[26px]", info: "text-[12px] lg:text-[13px]", pad: "rounded-[22px] p-3 lg:p-4" },
+  l: { cols: "grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", name: "text-[26px] lg:text-[30px]", info: "text-[13px] lg:text-[14px]", pad: "rounded-[22px] p-4 lg:p-5" },
+};
+
 export default function TablesPage() {
   const cloud = useCloud();
   const toast = useToast();
   const tables = useLiveTables();
   const tablesReady = useReady("tables");
   const [zone, setZone] = useState("all");
+  const [size, setSize] = useState<TileSize>("m");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(SIZE_KEY);
+      if (v === "s" || v === "m" || v === "l") setSize(v);
+    } catch {}
+  }, []);
+  const changeSize = (v: TileSize) => {
+    setSize(v);
+    try { localStorage.setItem(SIZE_KEY, v); } catch {}
+  };
   const [selId, setSelId] = useState<string | null>(null);
   const [qr, setQr] = useState(false);
   const [seat, setSeat] = useState<{ tableId: string; guests: number } | null>(null);
@@ -85,6 +105,77 @@ export default function TablesPage() {
   const mainOf = (t: Table) => (t.joinedTo ? tables.find((x) => x.id === t.joinedTo) : undefined);
   // tables that can be pushed up against the open one: free, not joined to anything
   const joinable = sel ? tables.filter((x) => x.id !== sel.id && !x.parties.length && !x.joinedTo && !joinedOf(x, tables).length) : [];
+
+  const tile = (t: Table) => {
+                const main = mainOf(t);
+                if (main)
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setSelId(main.id)}
+                      className={clsx("relative flex flex-col justify-between border-2 border-dashed border-line bg-sunken/60 text-left transition active:scale-[.97]", SIZES[size].pad, t.seats >= 6 ? "col-span-2 aspect-[2.1/1]" : "aspect-square")}
+                    >
+                      <span className={clsx("font-semibold tracking-tight text-muted", SIZES[size].name)}>{t.name}</span>
+                      <span className="flex items-center gap-1 text-[12px] font-semibold leading-tight text-jade lg:text-[13px]"><Link2 size={12} /> {L("Joined with")} {main.name}</span>
+                    </button>
+                  );
+                const joined = joinedOf(t, tables);
+                const cap = capacity(t, tables);
+                const st = tableState(t);
+                const s = statusStyle[st];
+                const since = oldestSince(t);
+                const mins = since ? minutesSince(since) : 0;
+                const long = t.parties.length > 0 && mins > 60;
+                const total = tableTotal(t);
+                const hasPending = t.parties.some((p) => p.pendingApproval);
+                const toConfirm = t.parties.some((p) => p.paymentPending);
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setSelId(t.id)}
+                    className={clsx(
+                      "relative flex flex-col justify-between text-left transition active:scale-[.97]",
+                      SIZES[size].pad,
+                      s.tile,
+                      t.seats >= 6 ? "col-span-2 aspect-[2.1/1]" : "aspect-square",
+                      st === "reserved" && "outline-dashed outline-2 -outline-offset-2 outline-line",
+                      (hasPending || toConfirm) && "ring-2 ring-saffron",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-1">
+                      <span className={clsx("font-semibold tracking-tight", SIZES[size].name)}>
+                        {t.name}
+                        {joined.length > 0 && <span className="ml-1 text-[13px] font-semibold text-jade lg:text-[14px]">+{joined.map((x) => x.name).join(" +")}</span>}
+                      </span>
+                      {isShared(t) ? (
+                        <span className="mt-1 flex gap-1">
+                          {t.parties.map((p) => (
+                            <span key={p.id} className={clsx("flex h-5 w-5 items-center justify-center rounded-full text-[10.5px] font-bold", p.pendingApproval ? "bg-saffron text-white" : "bg-ink text-canvas")}>{p.id}</span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className={clsx("mt-2 h-2.5 w-2.5 rounded-full", st === "free" && t.cleaning ? "bg-rose" : s.dot, st === "billing" && "animate-pulse")} />
+                      )}
+                    </div>
+                    <div className={clsx("leading-tight text-muted", SIZES[size].info)}>
+                      {t.cleaning ? (
+                        <span className="flex items-center gap-1 font-semibold text-rose"><SprayCan size={12} /> <span className="truncate">{t.cleaning.toName ? L("Clean · {0}", t.cleaning.toName) : L("To clean")}</span></span>
+                      ) : st === "free" && <span className="flex items-center gap-1"><Users size={12} /> {cap} {L("seats")}</span>}
+                      {st === "reserved" && t.reservedAt && <span>{timeAgo(t.reservedAt)}</span>}
+                      {t.parties.length > 0 && (
+                        <>
+                          <span className={clsx("flex items-center gap-1", long && "font-semibold text-rose")}>
+                            <Clock size={12} /> {mins} {L("min ·")} {seatsTaken(t)}/{cap}
+                          </span>
+                          {toConfirm ? <span className="font-semibold text-saffron">{L("Paid? Confirm")}</span> : total ? <span className="font-semibold text-ink tnum">{inr(Math.round(total * (1 + gstRate())))}{isShared(t) && <span className="font-normal text-muted"> · {t.parties.length} {L("bills")}</span>}</span> : t.parties.every((p) => p.paid) ? <span className="flex items-center gap-1 font-semibold text-jade"><Check size={12} /> {L("Paid")}</span> : <span>{L("Not ordered")}</span>}
+                        </>
+                      )}
+                    </div>
+                  </button>
+                );
+  };
+  // tables grouped by their area (Indoor, Outdoor…), in the order the areas were made
+  const groups = zone === "all" ? zones.map((z) => ({ zone: z, list: tables.filter((t) => t.zone === z) })) : [{ zone, list: shown }];
 
   return (
     <>
@@ -129,75 +220,22 @@ export default function TablesPage() {
           />
         ) : (
           <div>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-              {shown.map((t) => {
-                const main = mainOf(t);
-                if (main)
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => setSelId(main.id)}
-                      className={clsx("relative flex flex-col justify-between rounded-[22px] border-2 border-dashed border-line bg-sunken/60 p-3 text-left transition active:scale-[.97] lg:p-4", t.seats >= 6 ? "col-span-2 aspect-[2.1/1]" : "aspect-square")}
-                    >
-                      <span className="text-[22px] font-semibold tracking-tight text-muted lg:text-[26px]">{t.name}</span>
-                      <span className="flex items-center gap-1 text-[12px] font-semibold leading-tight text-jade lg:text-[13px]"><Link2 size={12} /> {L("Joined with")} {main.name}</span>
-                    </button>
-                  );
-                const joined = joinedOf(t, tables);
-                const cap = capacity(t, tables);
-                const st = tableState(t);
-                const s = statusStyle[st];
-                const since = oldestSince(t);
-                const mins = since ? minutesSince(since) : 0;
-                const long = t.parties.length > 0 && mins > 60;
-                const total = tableTotal(t);
-                const hasPending = t.parties.some((p) => p.pendingApproval);
-                const toConfirm = t.parties.some((p) => p.paymentPending);
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setSelId(t.id)}
-                    className={clsx(
-                      "relative flex flex-col justify-between rounded-[22px] p-3 text-left transition active:scale-[.97] lg:p-4",
-                      s.tile,
-                      t.seats >= 6 ? "col-span-2 aspect-[2.1/1]" : "aspect-square",
-                      st === "reserved" && "outline-dashed outline-2 -outline-offset-2 outline-line",
-                      (hasPending || toConfirm) && "ring-2 ring-saffron",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-1">
-                      <span className="text-[22px] font-semibold tracking-tight lg:text-[26px]">
-                        {t.name}
-                        {joined.length > 0 && <span className="ml-1 text-[13px] font-semibold text-jade lg:text-[14px]">+{joined.map((x) => x.name).join(" +")}</span>}
-                      </span>
-                      {isShared(t) ? (
-                        <span className="mt-1 flex gap-1">
-                          {t.parties.map((p) => (
-                            <span key={p.id} className={clsx("flex h-5 w-5 items-center justify-center rounded-full text-[10.5px] font-bold", p.pendingApproval ? "bg-saffron text-white" : "bg-ink text-canvas")}>{p.id}</span>
-                          ))}
-                        </span>
-                      ) : (
-                        <span className={clsx("mt-2 h-2.5 w-2.5 rounded-full", st === "free" && t.cleaning ? "bg-rose" : s.dot, st === "billing" && "animate-pulse")} />
-                      )}
-                    </div>
-                    <div className="text-[12px] leading-tight text-muted lg:text-[13px]">
-                      {t.cleaning ? (
-                        <span className="flex items-center gap-1 font-semibold text-rose"><SprayCan size={12} /> <span className="truncate">{t.cleaning.toName ? L("Clean · {0}", t.cleaning.toName) : L("To clean")}</span></span>
-                      ) : st === "free" && <span className="flex items-center gap-1"><Users size={12} /> {cap} {L("seats")}</span>}
-                      {st === "reserved" && t.reservedAt && <span>{timeAgo(t.reservedAt)}</span>}
-                      {t.parties.length > 0 && (
-                        <>
-                          <span className={clsx("flex items-center gap-1", long && "font-semibold text-rose")}>
-                            <Clock size={12} /> {mins} {L("min ·")} {seatsTaken(t)}/{cap}
-                          </span>
-                          {toConfirm ? <span className="font-semibold text-saffron">{L("Paid? Confirm")}</span> : total ? <span className="font-semibold text-ink tnum">{inr(Math.round(total * (1 + gstRate())))}{isShared(t) && <span className="font-normal text-muted"> · {t.parties.length} {L("bills")}</span>}</span> : t.parties.every((p) => p.paid) ? <span className="flex items-center gap-1 font-semibold text-jade"><Check size={12} /> {L("Paid")}</span> : <span>{L("Not ordered")}</span>}
-                        </>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="mb-3 flex justify-end">
+              <Segmented value={size} onChange={changeSize} options={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
             </div>
+            {groups.map((g) => (
+              <section key={g.zone || "_"} className="mb-6 last:mb-0">
+                {groups.length > 1 && (
+                  <h2 className="mb-2.5 flex items-baseline gap-2 px-1 text-[15px] font-semibold">
+                    {g.zone || L("Other")}
+                    <span className="text-[12.5px] font-normal text-muted tnum">{g.list.filter((t) => tableState(t) === "free" && !t.joinedTo).length}/{g.list.length} {L("free")}</span>
+                  </h2>
+                )}
+                <div className={clsx("grid", SIZES[size].cols)}>
+                  {g.list.map(tile)}
+                </div>
+              </section>
+            ))}
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 text-[12.5px] text-muted">
               {(Object.keys(statusStyle) as TableStatus[]).map((k) => (
                 <span key={k} className="flex items-center gap-1.5"><span className={clsx("h-2 w-2 rounded-full", statusStyle[k].dot)} />{L(statusStyle[k].label)}</span>
