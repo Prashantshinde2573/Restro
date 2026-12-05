@@ -10,6 +10,10 @@ import { useOrdersForRange } from "@/lib/report-orders";
 import { useExpensesForMonth } from "@/lib/expenses";
 import { addMonths, monthKey, monthPL, monthRange } from "@/lib/expenses-math";
 import { Group, Hint } from "@/components/ui";
+import { ReportButtons } from "@/components/report-buttons";
+import { gstRate } from "@/lib/format";
+import { useAccount } from "@/lib/live";
+import { monthlyReport } from "@/lib/report-calc";
 
 export const monthName = (month: string) => {
   const [y, m] = month.split("-").map(Number);
@@ -32,6 +36,7 @@ export function ProfitLoss({ month, outletId, showLink }: { month: string; outle
   const range = useOrdersForRange(from, to);
   const ex = useExpensesForMonth(month);
   const p = monthPL(range.orders, ex.list, outletId, month);
+  const account = useAccount();
   const running = month === monthKey();
   const loss = p.profit < 0;
   const row = (label: string, value: string, hint?: string, cls?: string) => (
@@ -62,6 +67,16 @@ export function ProfitLoss({ month, outletId, showLink }: { month: string; outle
         {p.margin !== null && <div className="text-right text-[13px] text-muted">{L("Margin")}<div className="text-[17px] font-semibold text-ink tnum">{p.margin}%</div></div>}
       </div>
       {running && <p className="mt-2 text-[12.5px] text-muted">{L("This month is still running: add this month's salary, rent and bills under Monthly for the full picture.")}</p>}
+      <div className="mt-4">
+        <ReportButtons
+          name={`Restropi-profit-loss-${month}.pdf`}
+          text={`${account.name || "Restropi"} · ${L("Profit & loss")} ${monthName(month)} · ${p.profit < 0 ? L("Loss") : L("Profit")} ${inr(Math.abs(p.profit))}`}
+          make={async () => {
+            const { monthlyPdf } = await import("@/lib/report-pdf");
+            return monthlyPdf(account.name || "Restropi", [monthlyReport({ orders: range.orders, expenses: ex.list, outletId, outletName: "", gst: gstRate(), month })]);
+          }}
+        />
+      </div>
       {p.byCategory.length > 0 && (
         <div className="mt-4 space-y-2">
           <div className="text-[13px] font-medium text-muted">{L("Where the money went")}</div>

@@ -1387,3 +1387,9 @@ export async function adminUploadPosterImages(occasionId: string, blobs: Blob[])
 }
 /** Super admin: festival posters (Admin → Festival posters). */
 export const adminPosters = <T = { ok: true }>(action: string, body: Record<string, unknown> = {}) => postersCall<T>("/api/admin/posters", { action, ...body });
+
+export interface ReportSettingsRow { email: string; dailyOn: boolean; dailyTime: string; monthlyOn: boolean }
+/** Owner: reports by email (daily at a chosen time, last month's profit & loss on the 1st). */
+export const getReportSettings = () => postersCall<ReportSettingsRow>("/api/reports");
+export const saveReportSettings = (settings: ReportSettingsRow) => postersCall<{ ok: true }>("/api/reports", { settings: { ...settings } });
+export const sendReportNow = (send: "daily" | "monthly") => postersCall<{ ok: true }>("/api/reports", { send });

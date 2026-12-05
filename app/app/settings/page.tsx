@@ -13,6 +13,7 @@ import { ChangePassword } from "@/components/owner-auth";
 import { StampSettings } from "@/components/stamps";
 import { OnlinePayments } from "@/components/online-payments";
 import { WhatsAppApi } from "@/components/whatsapp-api";
+import { ReportEmail } from "@/components/report-email";
 import { useToast } from "@/components/toast";
 import {
   billOf,
@@ -43,7 +44,7 @@ import { inr } from "@/lib/format";
 import type { OutletSettings } from "@/lib/types";
 import type { Member } from "@/lib/access";
 
-type Panel = "restaurant" | "payments" | "ordering" | "stamps" | "whatsapp" | "security" | "data" | null;
+type Panel = "restaurant" | "payments" | "ordering" | "stamps" | "whatsapp" | "reports" | "security" | "data" | null;
 
 function Item({ icon, tint, title, value, onClick }: { icon: ReactNode; tint: string; title: string; value?: ReactNode; onClick: () => void }) {
   return (
@@ -105,6 +106,7 @@ export default function SettingsPage() {
     ordering: `Ordering · ${outlet.name}`,
     stamps: `Stamp card · ${outlet.name}`,
     whatsapp: "WhatsApp API",
+    reports: "Reports by email",
     security: "Password and sign-in",
     data: "Export your data",
   };
@@ -155,6 +157,7 @@ export default function SettingsPage() {
         {owner && (
           <div className="overflow-hidden rounded-group bg-surface">
             {cloud.rid && account.allowWaApi && <Item icon={<MessageCircle size={16} />} tint="#25D366" title={L("WhatsApp API")} value={waApi === "ok" ? undefined : "Pro plan"} onClick={() => setPanel("whatsapp")} />}
+            {cloud.rid && <Item icon={<Receipt size={16} />} tint="#0E7A5F" title={L("Reports by email")} onClick={() => setPanel("reports")} />}
             <Item icon={<ShieldCheck size={16} />} tint="#D24242" title={L("Password and sign-in")} onClick={() => setPanel("security")} />
             <Item icon={<Database size={16} />} tint="#68716D" title={L("Export your data")} onClick={() => setPanel("data")} />
           </div>
@@ -343,6 +346,7 @@ export default function SettingsPage() {
         )}
         {panel === "stamps" && <StampSettings onDone={(msg) => { setPanel(null); toast(msg); }} />}
         {panel === "whatsapp" && <WhatsAppApi />}
+        {panel === "reports" && <ReportEmail />}
         {panel === "security" && <Security onDone={() => { setPanel(null); toast(L("Password changed")); }} />}
         {panel === "data" && <Export />}
       </Sheet>
