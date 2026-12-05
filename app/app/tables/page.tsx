@@ -41,13 +41,14 @@ function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChan
   );
 }
 
-/** Table box size: kept on this device. Small shrinks the boxes and their text together. */
-type TileSize = "s" | "m" | "l";
+/** Table box size, 1 (small) to 5 (big): a slider next to QR codes, kept on this device. */
 const SIZE_KEY = "restropi.tableSize";
-const SIZES: Record<TileSize, { cols: string; name: string; info: string; pad: string }> = {
-  s: { cols: "grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8", name: "text-[16px] lg:text-[18px]", info: "text-[10.5px] lg:text-[11.5px]", pad: "rounded-[16px] p-2 lg:p-2.5" },
-  m: { cols: "grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5", name: "text-[22px] lg:text-[26px]", info: "text-[12px] lg:text-[13px]", pad: "rounded-[22px] p-3 lg:p-4" },
-  l: { cols: "grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", name: "text-[26px] lg:text-[30px]", info: "text-[13px] lg:text-[14px]", pad: "rounded-[22px] p-4 lg:p-5" },
+const SIZES: Record<number, { cols: string; name: string; info: string; pad: string }> = {
+  1: { cols: "grid-cols-5 gap-1.5 sm:grid-cols-7 lg:grid-cols-10", name: "text-[14px] lg:text-[15px]", info: "text-[9.5px] lg:text-[10px]", pad: "rounded-[12px] p-1.5 lg:p-2" },
+  2: { cols: "grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8", name: "text-[16px] lg:text-[18px]", info: "text-[10.5px] lg:text-[11.5px]", pad: "rounded-[16px] p-2 lg:p-2.5" },
+  3: { cols: "grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5", name: "text-[22px] lg:text-[26px]", info: "text-[12px] lg:text-[13px]", pad: "rounded-[22px] p-3 lg:p-4" },
+  4: { cols: "grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", name: "text-[26px] lg:text-[30px]", info: "text-[13px] lg:text-[14px]", pad: "rounded-[22px] p-4 lg:p-5" },
+  5: { cols: "grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3", name: "text-[30px] lg:text-[34px]", info: "text-[14px] lg:text-[15px]", pad: "rounded-[24px] p-4 lg:p-6" },
 };
 
 export default function TablesPage() {
@@ -56,16 +57,17 @@ export default function TablesPage() {
   const tables = useLiveTables();
   const tablesReady = useReady("tables");
   const [zone, setZone] = useState("all");
-  const [size, setSize] = useState<TileSize>("m");
+  const [size, setSize] = useState(3);
   useEffect(() => {
     try {
       const v = localStorage.getItem(SIZE_KEY);
-      if (v === "s" || v === "m" || v === "l") setSize(v);
+      const n = v === "s" ? 2 : v === "m" ? 3 : v === "l" ? 4 : Number(v);
+      if (n >= 1 && n <= 5) setSize(n);
     } catch {}
   }, []);
-  const changeSize = (v: TileSize) => {
+  const changeSize = (v: number) => {
     setSize(v);
-    try { localStorage.setItem(SIZE_KEY, v); } catch {}
+    try { localStorage.setItem(SIZE_KEY, String(v)); } catch {}
   };
   const [selId, setSelId] = useState<string | null>(null);
   const [qr, setQr] = useState(false);
@@ -183,7 +185,23 @@ export default function TablesPage() {
         title={L("Tables")}
         subtitle={tables.length ? L("{0}{1} busy · {2} free{3}{4}", outlet.name ? `${outlet.name} · ` : "", busy, tables.filter((t) => tableState(t) === "free").length, shared ? ` · ${shared} shared` : "", toClean ? ` · ${toClean} to clean` : "") : outlet.name}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {tables.length > 0 && (
+              <label title={L("Table size")} className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-muted ring-1 ring-line">
+                <LayoutGrid size={13} />
+                <input
+                  type="range"
+                  min={1}
+                  max={5}
+                  step={1}
+                  value={size}
+                  onChange={(e) => changeSize(Number(e.target.value))}
+                  aria-label={L("Table size")}
+                  className="w-20 cursor-pointer accent-jade sm:w-24"
+                />
+                <LayoutGrid size={18} />
+              </label>
+            )}
             {tables.length > 0 && (me?.role === "owner" || me?.role === "subadmin") && <Link href="/print/tables"><Button variant="plain" size="sm"><Printer size={16} /> {L("QR codes")}</Button></Link>}
             {canManage && <Button variant="tinted" size="sm" onClick={() => setManage(true)}><Settings2 size={16} /> {L("Manage tables")}</Button>}
           </div>
@@ -220,9 +238,6 @@ export default function TablesPage() {
           />
         ) : (
           <div>
-            <div className="mb-3 flex justify-end">
-              <Segmented value={size} onChange={changeSize} options={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
-            </div>
             {groups.map((g) => (
               <section key={g.zone || "_"} className="mb-6 last:mb-0">
                 {groups.length > 1 && (
