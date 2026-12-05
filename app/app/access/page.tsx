@@ -3,7 +3,8 @@
 import { L } from "@/lib/i18n";
 import clsx from "clsx";
 import { Building2, Check, Coffee, Copy, Link2, Lock, MessageCircle, Store, Trash2, UserPlus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { StaffSales } from "@/components/staff-sales";
 import { Avatar, Button, Chips, Field, Hint, Group, Page, PageHeader, Pill, Segmented, Sheet, Toggle, inputCls } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { isValidUpi } from "@/components/upi";
@@ -57,6 +58,11 @@ type Draft = Member & { isNew?: boolean };
 
 export default function AccessPage() {
   const toast = useToast();
+  const [tab, setTab] = useState<"members" | "sales">("members");
+  // old "Staff sales" links open this tab
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "sales") setTab("sales");
+  }, []);
   const me = useMe();
   const owner = isOwner(me);
   const account = useAccount();
@@ -198,7 +204,21 @@ export default function AccessPage() {
         title={L("Members & access")}
         subtitle={owner ? L("{0} outlets · {1} people", outlets.length, staffCount) : L("Your outlet{0}: {1}", myOutlets.length > 1 ? "s" : "", myOutlets.map((o) => o.name).join(", "))}
         actions={<Button size="sm" onClick={openNew}><UserPlus size={16} /> {L("Add member")}</Button>}
-      />
+      >
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "members" as const, label: "Members" },
+            { value: "sales" as const, label: "Staff sales" },
+          ]}
+        />
+      </PageHeader>
+      {tab === "sales" ? (
+        <Page>
+          <StaffSales onAdd={() => { setTab("members"); openNew(); }} />
+        </Page>
+      ) : (
       <Page className="space-y-6">
         {/* ---------- how staff sign in ---------- */}
         {cloud.rid && (
@@ -286,6 +306,7 @@ export default function AccessPage() {
           {!owner && <p className="mt-2 px-1 text-[12.5px] text-faint">{L("You can manage staff in your outlet")}{myOutlets.length > 1 ? "s" : ""}{L(". Sub admins are managed by the owner.")}</p>}
         </section>
       </Page>
+      )}
 
       {/* ---------- add / edit member ---------- */}
       <Sheet
