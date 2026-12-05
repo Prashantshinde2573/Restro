@@ -68,6 +68,7 @@ const TABLE: Record<string, string> = {
   attendance: "attendance",
   staffPay: "staff_pay",
   payEntries: "pay_entries",
+  expenses: "expenses",
 };
 
 /* ---------------- who is signed in on this device ---------------- */
@@ -625,6 +626,8 @@ export function connect(rid: string, role: Role, uid: string) {
       if (b.key === "orders") q = q.order("updated_at", { ascending: false }).limit(1000);
       if (b.key === "activity") q = q.order("updated_at", { ascending: false }).limit(500);
       if (b.key === "calls") q = q.order("updated_at", { ascending: false }).limit(100);
+      // the latest 1,000 expenses; a month's report reads its own month from the server (fetchExpensesForMonth)
+      if (b.key === "expenses") q = q.order("updated_at", { ascending: false }).limit(1000);
       return q;
     };
     const load = (tries: number): void => {
@@ -870,6 +873,25 @@ export async function fetchOrdersBetween(fromIso: string, toIso: string): Promis
     }
     const rows = (data as unknown as Row[]) ?? [];
     for (const r of rows) out.push(fromRow("orders", r) as Record<string, unknown>);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+
+/** Every expense of one month (YYYY-MM), read from the server: the app keeps only the latest 1,000. */
+export async function fetchExpensesForMonth(month: string): Promise<Record<string, unknown>[] | null> {
+  const rid = connected?.rid;
+  if (!rid || !cloudConfigured || connected?.role === "guest") return null;
+  const out: Record<string, unknown>[] = [];
+  const PAGE = 1000;
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await sb().from("expenses").select("id, data").eq("rid", rid).eq("data->>month", month).order("id").range(i * PAGE, i * PAGE + PAGE - 1);
+    if (error) {
+      report(error);
+      return null;
+    }
+    const rows = (data as unknown as Row[]) ?? [];
+    for (const r of rows) out.push(fromRow("expenses", r) as Record<string, unknown>);
     if (rows.length < PAGE) break;
   }
   return out;

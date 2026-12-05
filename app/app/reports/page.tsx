@@ -3,11 +3,13 @@
 import { L } from "@/lib/i18n";
 import { CalendarRange, Download, FileSpreadsheet, FileText, MessageCircle, SlidersHorizontal } from "lucide-react";
 import { ReportBuilder } from "@/components/report-builder";
+import { MonthPicker, ProfitLoss } from "@/components/profit-loss";
+import { monthKey } from "@/lib/expenses-math";
 import { useMemo, useState } from "react";
 import { Button, Group, Page, PageHeader, Segmented, inputCls } from "@/components/ui";
 import { Donut, TrendChart } from "@/components/charts";
 import { useToast } from "@/components/toast";
-import { paymentsText, useAccount, useCategories, useCurrentOutlet, useMenu } from "@/lib/live";
+import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useMenu } from "@/lib/live";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { DAY_MS, between, byCategory, byDay, byMethod, discountReport, inOutlet, live, paid, startOfDay, taxSplit, topDishes, totals } from "@/lib/stats";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
@@ -52,6 +54,8 @@ async function shareFile(name: string, blob: Blob, text: string): Promise<boolea
 
 export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("7d");
+  const canPL = useCan("expenses");
+  const [plMonth, setPlMonth] = useState(monthKey());
   const today = isoDay(Date.now());
   const [fromIso, setFromIso] = useState(isoDay(Date.now() - 6 * DAY_MS));
   const [toIso, setToIso] = useState(today);
@@ -439,6 +443,12 @@ export default function ReportsPage() {
             <span className="flex h-11 w-11 items-center justify-center rounded-full text-ink"><Download size={18} /></span>
           </button>
         </Group>
+        {canPL && (
+          <div className="space-y-3">
+            <MonthPicker month={plMonth} onChange={setPlMonth} />
+            <ProfitLoss month={plMonth} outletId={outlet.id} showLink />
+          </div>
+        )}
       </Page>
       <ReportBuilder
         open={builder}

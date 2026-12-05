@@ -231,7 +231,7 @@ export interface ActivityEntry {
   id: string;
   at: string; // ISO
   by: string;
-  kind: "order" | "payment" | "table" | "menu" | "stock" | "settings" | "team" | "coupon" | "guest";
+  kind: "order" | "payment" | "table" | "menu" | "stock" | "settings" | "team" | "coupon" | "guest" | "expense";
   text: string;
   outletId?: string;
   source?: "team" | "guest";
@@ -460,4 +460,25 @@ export interface Plan {
   outlets: string;
   features: string[];
   highlight?: boolean;
+}
+
+/* ---------------- expenses ---------------- */
+/** daily = small day-to-day spends (counted on their day); monthly = salary, rent… (counted for their month). */
+export type ExpenseKind = "daily" | "monthly";
+export type ExpenseMode = "cash" | "upi" | "card" | "bank";
+export interface Expense {
+  id: string;
+  kind: ExpenseKind;
+  /** daily: the day it was spent, YYYY-MM-DD (India time) */
+  date?: string;
+  /** the month it belongs to, YYYY-MM (for a daily one: the month of its date) */
+  month: string;
+  /** rupees, more than 0 */
+  amount: number;
+  category: string;
+  mode: ExpenseMode;
+  note?: string;
+  outletId: string;
+  by: string;
+  createdAt: string; // ISO
 }

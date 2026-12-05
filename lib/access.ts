@@ -39,7 +39,8 @@ export type Feature =
   | "menuEngineering"
   | "payroll"
   | "activity"
-  | "waApi";
+  | "waApi"
+  | "expenses";
 
 const BOTH: BusinessType[] = ["restaurant", "cafe"];
 export const FEATURES: Record<Feature, { label: string; plan: PlanId; types: BusinessType[] }> = {
@@ -65,6 +66,7 @@ export const FEATURES: Record<Feature, { label: string; plan: PlanId; types: Bus
   insights: { label: "Insights and Leak guard", plan: "pro", types: BOTH },
   menuEngineering: { label: "What's working (menu engineering)", plan: "pro", types: BOTH },
   payroll: { label: "Staff attendance and salary", plan: "growth", types: BOTH },
+  expenses: { label: "Expenses and profit", plan: "starter", types: BOTH },
   activity: { label: "Activity log (who did what)", plan: "growth", types: BOTH },
   waApi: { label: "WhatsApp API (automatic messages)", plan: "pro", types: BOTH },
 };
@@ -109,7 +111,8 @@ export type Perm =
   | "reports"
   | "activity"
   | "outletSettings"
-  | "payroll";
+  | "payroll"
+  | "expenses";
 
 export const PERM_GROUPS: { title: string; perms: { key: Perm; label: string; feature?: Feature }[] }[] = [
   {
@@ -129,6 +132,7 @@ export const PERM_GROUPS: { title: string; perms: { key: Perm; label: string; fe
       { key: "refund", label: "Cancel orders and dishes (approves others' cancel requests)" },
       { key: "editPayment", label: "Change how a bill was paid" },
       { key: "confirmPay", label: "Confirm payments (bills close without the owner's OK)" },
+      { key: "expenses", label: "Expenses and profit (add daily and monthly expenses, see profit)", feature: "expenses" },
     ],
   },
   {
@@ -222,6 +226,7 @@ export const ROUTES: { href: string; feature?: Feature; perm?: Perm | Perm[] | "
   { href: "/app/inventory", feature: "stock", perm: ["stock", "recipes"] },
   { href: "/app/team", feature: "team", perm: "team" },
   { href: "/app/access", feature: "team", perm: "team" },
+  { href: "/app/expenses", feature: "expenses", perm: "expenses" },
   { href: "/app/payroll", feature: "payroll", perm: "payroll" },
   { href: "/app/attendance", feature: "payroll" },
   { href: "/app/guests", feature: "guests", perm: "guests" },
