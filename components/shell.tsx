@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2, Printer } from "lucide-react";
+import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2, Printer, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
 import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
@@ -327,8 +327,18 @@ function MeButton({ compact }: { compact?: boolean }) {
   );
 }
 
+const SIDEBAR_KEY = "restropi.sidebar";
+/** Desktop sidebar: full, or folded to icons (the choice is kept on this computer). */
 function Sidebar() {
   const path = usePathname();
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    try { setFolded(localStorage.getItem(SIDEBAR_KEY) === "folded"); } catch {}
+  }, []);
+  const fold = (v: boolean) => {
+    setFolded(v);
+    try { localStorage.setItem(SIDEBAR_KEY, v ? "folded" : "open"); } catch {}
+  };
   const router = useRouter();
   const { t } = useT();
   const newsUnread = useNewsUnread();
@@ -361,19 +371,32 @@ function Sidebar() {
     document.title = urgent ? `(${urgent > 99 ? "99+" : urgent}) ${base}` : base;
   }, [urgent, path]);
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[244px] shrink-0 flex-col px-3 py-5 lg:flex">
-      <div className="flex items-center justify-between px-2 pb-4">
-        <Link href="/app">
-          <Wordmark className="h-[30px]" />
-        </Link>
-        <div className="flex items-center gap-1.5"><HelpButton /><NoticeBell /></div>
-      </div>
-      <OutletSwitcher />
+    <aside className={clsx("sticky top-0 hidden h-dvh shrink-0 flex-col py-5 transition-[width] duration-200 lg:flex", folded ? "w-[68px] px-2" : "w-[244px] px-3")}>
+      {folded ? (
+        <div className="flex flex-col items-center gap-2 pb-4">
+          <button onClick={() => fold(false)} title={L("Open sidebar")} aria-label={L("Open sidebar")} className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted hover:bg-surface/60 hover:text-ink"><PanelLeftOpen size={19} /></button>
+          <NoticeBell />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between pb-4 pl-2">
+            <Link href="/app">
+              <Wordmark className="h-[26px]" />
+            </Link>
+            <div className="flex items-center gap-1">
+              <HelpButton />
+              <NoticeBell />
+              <button onClick={() => fold(true)} title={L("Close sidebar")} aria-label={L("Close sidebar")} className="flex h-8 w-7 items-center justify-center rounded-full text-muted hover:bg-surface/60 hover:text-ink"><PanelLeftClose size={17} /></button>
+            </div>
+          </div>
+          <OutletSwitcher />
+        </>
+      )}
       <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
       <nav ref={navRef} onScroll={checkMore} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:thin]">
         {navGroups.map((g) => (
           <div key={g.key}>
-            <div className="px-3 pb-1 text-[12px] font-medium text-faint">{t(g.key)}</div>
+            {folded ? <div className="mx-3 mb-1 border-t border-line/70" /> : <div className="px-3 pb-1 text-[12px] font-medium text-faint">{t(g.key)}</div>}
             {g.items.map((it) => {
               const active = isActive(path, it.href);
               const Icon = it.icon;
@@ -382,15 +405,23 @@ function Sidebar() {
                   key={it.href}
                   href={it.href}
                   onClick={() => { if (!active) setOpening(it.href); }}
+                  title={folded ? t(it.key) : undefined}
                   className={clsx(
-                    "flex items-center gap-3 rounded-[10px] px-3 py-[6px] text-[14.5px] font-medium transition-colors",
+                    "relative flex items-center gap-3 rounded-[10px] py-[6px] text-[14.5px] font-medium transition-colors",
+                    folded ? "justify-center px-0 py-2" : "px-3",
                     active ? "bg-surface text-ink shadow-float" : "text-muted hover:bg-surface/60 hover:text-ink",
                     it.state === "locked" && "opacity-60",
                   )}
                 >
                   <Icon size={18} strokeWidth={active ? 2.2 : 1.8} className={active ? "text-jade" : undefined} />
+                  {folded ? (
+                    it.badge && it.state !== "locked" ? <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-rose" /> : null
+                  ) : (
+                  <>
                   <span className="flex-1">{t(it.key)}</span>
                   {opening === it.href ? <Loader2 size={15} className="animate-spin text-jade" /> : it.state === "locked" ? <Lock size={13} className="text-faint" /> : it.badge ? <Count n={it.badge} /> : null}
+                  </>
+                  )}
                 </Link>
               );
             })}
@@ -398,7 +429,7 @@ function Sidebar() {
         ))}
       </nav>
       {/* more items below on a short laptop screen: a fade and a hint, never a half-cut row */}
-      {more && (
+      {more && !folded && (
         <button
           type="button"
           onClick={() => navRef.current?.scrollBy({ top: 200, behavior: "smooth" })}
@@ -410,27 +441,29 @@ function Sidebar() {
       <div className="mt-3 space-y-1 border-t border-line pt-3">
         <Link
           href="/app/whats-new"
+          title={folded ? t("whatsNew") : undefined}
           className={clsx(
-            "flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] font-medium",
+            "relative flex items-center gap-3 rounded-[10px] py-2 text-[14.5px] font-medium", folded ? "justify-center px-0" : "px-3",
             path.startsWith("/app/whats-new") ? "bg-surface shadow-float" : "text-muted hover:bg-surface/60 hover:text-ink",
           )}
         >
           <Gift size={18} strokeWidth={1.8} />
-          <span className="flex-1">{t("whatsNew")}</span>
-          {newsUnread && <span className="h-2 w-2 rounded-full bg-rose" aria-label={L("New")} />}
+          {!folded && <span className="flex-1">{t("whatsNew")}</span>}
+          {newsUnread && <span className={clsx("h-2 w-2 rounded-full bg-rose", folded && "absolute right-2 top-1.5")} aria-label={L("New")} />}
         </Link>
         <Link
           href="/app/settings"
+          title={folded ? t("settings") : undefined}
           className={clsx(
-            "flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] font-medium",
+            "relative flex items-center gap-3 rounded-[10px] py-2 text-[14.5px] font-medium", folded ? "justify-center px-0" : "px-3",
             path.startsWith("/app/settings") ? "bg-surface shadow-float" : "text-muted hover:bg-surface/60 hover:text-ink",
           )}
         >
           <Settings size={18} strokeWidth={1.8} />
-          <span className="flex-1">{t("settings")}</span>
-          {renew !== null && <Badge n={renew} />}
+          {!folded && <span className="flex-1">{t("settings")}</span>}
+          {renew !== null && !folded && <Badge n={renew} />}
         </Link>
-        <MeButton />
+        {!folded && <MeButton />}
       </div>
     </aside>
   );
