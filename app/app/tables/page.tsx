@@ -5,7 +5,7 @@ import { ClaimCheck } from "@/components/claim-check";
 import { useCloud } from "@/lib/cloud";
 import clsx from "clsx";
 import Link from "next/link";
-import { Check, Clock, LayoutGrid, Link2, LogOut, Merge, Minus, Plus, Printer, QrCode, ReceiptText, Settings2, Smartphone, SprayCan, Unlink, Users, UserPlus } from "lucide-react";
+import { Check, Clock, LayoutGrid, Link2, LogOut, Merge, Minus, Plus, Printer, QrCode, ReceiptText, Settings2, Smartphone, SprayCan, Unlink, Users, UserPlus, ZoomIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Empty, Hint, Page, PageHeader, Pill, Segmented, Sheet } from "@/components/ui";
 import { ScanQr } from "@/components/qr";
@@ -41,7 +41,7 @@ function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChan
   );
 }
 
-/** Table box size, 1 (small) to 5 (big): a slider next to QR codes, kept on this device. */
+/** Table box size, 1 (small) to 5 (big): the zoom button next to QR codes opens a slider; kept on this device. */
 const SIZE_KEY = "restropi.tableSize";
 const SIZES: Record<number, { cols: string; name: string; info: string; pad: string }> = {
   1: { cols: "grid-cols-5 gap-1.5 sm:grid-cols-7 lg:grid-cols-10", name: "text-[14px] lg:text-[15px]", info: "text-[9.5px] lg:text-[10px]", pad: "rounded-[12px] p-1.5 lg:p-2" },
@@ -58,6 +58,7 @@ export default function TablesPage() {
   const tablesReady = useReady("tables");
   const [zone, setZone] = useState("all");
   const [size, setSize] = useState(3);
+  const [sizeOpen, setSizeOpen] = useState(false);
   useEffect(() => {
     try {
       const v = localStorage.getItem(SIZE_KEY);
@@ -187,20 +188,37 @@ export default function TablesPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {tables.length > 0 && (
-              <label title={L("Table size")} className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-muted ring-1 ring-line">
-                <LayoutGrid size={13} />
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  step={1}
-                  value={size}
-                  onChange={(e) => changeSize(Number(e.target.value))}
+              <div className="relative">
+                <button
+                  onClick={() => setSizeOpen((v) => !v)}
+                  title={L("Table size")}
                   aria-label={L("Table size")}
-                  className="w-20 cursor-pointer accent-jade sm:w-24"
-                />
-                <LayoutGrid size={18} />
-              </label>
+                  aria-expanded={sizeOpen}
+                  className={clsx("flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-line transition", sizeOpen ? "bg-jade text-white ring-jade" : "bg-surface text-ink hover:bg-sunken")}
+                >
+                  <ZoomIn size={17} />
+                </button>
+                {sizeOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setSizeOpen(false)} />
+                    <div className="absolute left-0 top-11 z-40 flex items-center gap-2 rounded-full bg-surface px-3 py-2 text-muted shadow-float ring-1 ring-line sm:left-auto sm:right-0">
+                      <LayoutGrid size={13} />
+                      <input
+                        type="range"
+                        min={1}
+                        max={5}
+                        step={1}
+                        value={size}
+                        onChange={(e) => changeSize(Number(e.target.value))}
+                        aria-label={L("Table size")}
+                        className="w-32 cursor-pointer accent-jade"
+                        autoFocus
+                      />
+                      <LayoutGrid size={18} />
+                    </div>
+                  </>
+                )}
+              </div>
             )}
             {tables.length > 0 && (me?.role === "owner" || me?.role === "subadmin") && <Link href="/print/tables"><Button variant="plain" size="sm"><Printer size={16} /> {L("QR codes")}</Button></Link>}
             {canManage && <Button variant="tinted" size="sm" onClick={() => setManage(true)}><Settings2 size={16} /> {L("Manage tables")}</Button>}
