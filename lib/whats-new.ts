@@ -20,17 +20,17 @@ export const WHATS_NEW: WhatsNew[] = [
     title: { en: "Table boxes: pick the size you like", mr: "टेबल बॉक्स: हवी ती साइज निवडा", hi: "टेबल बॉक्स: अपनी पसंद का साइज़ चुनें" },
     points: {
       en: [
-        "Tables → Small, Medium or Large. Small fits more tables on one screen.",
+        "Tables → the size slider next to QR codes. Slide left to fit more tables on one screen.",
         "Each phone or tablet remembers its own size.",
         "With All, tables show by area (Indoor, Outdoor…), each with how many are free.",
       ],
       mr: [
-        "Tables → Small, Medium किंवा Large. Small मध्ये एका स्क्रीनवर जास्त टेबल्स दिसतात.",
+        "Tables → QR codes शेजारी साइजचा स्लायडर. डावीकडे सरकवा, एका स्क्रीनवर जास्त टेबल्स दिसतील.",
         "प्रत्येक फोन किंवा टॅबलेट आपली साइज लक्षात ठेवतो.",
         "All निवडल्यावर टेबल्स भागानुसार दिसतात (Indoor, Outdoor…), प्रत्येक भागात किती रिकामे तेही.",
       ],
       hi: [
-        "Tables → Small, Medium या Large. Small में एक स्क्रीन पर ज़्यादा टेबल दिखती हैं।",
+        "Tables → QR codes के पास साइज़ का स्लाइडर। बाईं ओर खिसकाएँ, एक स्क्रीन पर ज़्यादा टेबल दिखेंगी।",
         "हर फ़ोन या टैबलेट अपना साइज़ याद रखता है।",
         "All चुनने पर टेबल हिस्से के हिसाब से दिखती हैं (Indoor, Outdoor…), हर हिस्से में कितनी खाली यह भी।",
       ],

@@ -1128,6 +1128,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Staff attendance and salary": ["स्टाफ हजेरी आणि पगार", "स्टाफ हाज़िरी और वेतन"],
   "Staff attendance and salary (approve days, pay)": ["स्टाफ हजेरी आणि पगार (दिवस मंजूर करा, पगार द्या)", "स्टाफ हाज़िरी और वेतन (दिन मंज़ूर करें, वेतन दें)"],
   "Members": ["सदस्य", "सदस्य"],
+  "Table size": ["टेबल साइज", "टेबल साइज़"],
   "free": ["रिकामे", "खाली"],
   "Staff sales": ["स्टाफ विक्री", "स्टाफ बिक्री"],
   "Staff sign-in link": ["स्टाफ लॉगिन लिंक", "स्टाफ लॉगिन लिंक"],
