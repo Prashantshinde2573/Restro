@@ -4,7 +4,7 @@ import { L } from "@/lib/i18n";
 // Activity log: who did what — orders taken, bills paid and confirmed, tables
 // freed, prices changed, stock moved, settings and team changes.
 import clsx from "clsx";
-import { Boxes, Download, IndianRupee, LayoutGrid, ReceiptText, Search, Settings, Ticket, UserRound, UtensilsCrossed, Smartphone } from "lucide-react";
+import { Boxes, Download, IndianRupee, LayoutGrid, ReceiptText, Search, Settings, Ticket, UserRound, UtensilsCrossed, Smartphone, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Chips, Page, PageHeader, Segmented, inputCls } from "@/components/ui";
 import { CookingLoader } from "@/components/loader";
@@ -25,6 +25,7 @@ const KIND: Record<ActivityEntry["kind"], { label: string; icon: typeof ReceiptT
   team: { label: "Team", icon: UserRound, tone: "bg-sunken text-ink" },
   coupon: { label: "Coupons", icon: Ticket, tone: "bg-sunken text-ink" },
   guest: { label: "Guests", icon: Smartphone, tone: "bg-sky-soft text-sky" },
+  expense: { label: "Expenses", icon: Wallet, tone: "bg-saffron-soft text-saffron" },
 };
 const DAY = 86_400_000;
 const dayStart = (t: number) => {
