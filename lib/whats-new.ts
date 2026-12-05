@@ -14,6 +14,68 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-06-reports-email",
+    date: "2026-12-06",
+    tag: "new",
+    title: { en: "Reports by email, PDF and WhatsApp", mr: "रिपोर्ट ईमेलवर, PDF आणि WhatsApp वर", hi: "रिपोर्ट ईमेल पर, PDF और WhatsApp पर" },
+    points: {
+      en: [
+        "Settings → Reports by email: the day's report comes by itself at the time you pick (12 midnight or any other).",
+        "It has sales, cash and online, the day's expenses and the cash left, as a PDF.",
+        "On the 1st, last month's profit & loss with every expense comes too.",
+        "Expenses and Reports have PDF and WhatsApp buttons to share any day or month.",
+      ],
+      mr: [
+        "Settings → Reports by email: दिवसाचा रिपोर्ट तुम्ही निवडलेल्या वेळेला आपोआप येतो (रात्री 12 किंवा हवी ती वेळ).",
+        "त्यात विक्री, कॅश आणि ऑनलाइन, दिवसाचा खर्च आणि उरलेली कॅश, PDF मध्ये.",
+        "दर महिन्याच्या 1 तारखेला मागच्या महिन्याचा नफा-तोटा, प्रत्येक खर्चासह.",
+        "Expenses आणि Reports मध्ये PDF आणि WhatsApp बटणं: कोणताही दिवस किंवा महिना शेअर करा.",
+      ],
+      hi: [
+        "Settings → Reports by email: दिन की रिपोर्ट आपके चुने समय पर अपने-आप आती है (रात 12 या कोई भी समय).",
+        "इसमें बिक्री, कैश और ऑनलाइन, दिन का खर्च और बची कैश, PDF में.",
+        "हर महीने की 1 तारीख को पिछले महीने का मुनाफ़ा-नुकसान, हर खर्च के साथ.",
+        "Expenses और Reports में PDF और WhatsApp बटन: कोई भी दिन या महीना शेयर करें.",
+      ],
+    },
+    href: "/app/settings",
+  },
+  {
+    id: "2026-12-06-expenses",
+    date: "2026-12-06",
+    tag: "new",
+    title: { en: "Expenses and profit & loss", mr: "खर्च आणि नफा-तोटा", hi: "खर्च और मुनाफ़ा-नुकसान" },
+    points: {
+      en: [
+        "New Expenses screen: add daily expenses (milk, gas, vegetables…) and monthly ones (rent, salary, bills).",
+        "The day's account shows what came in, what went out and the cash left.",
+        "Reports shows the month's profit or loss: sales without GST minus all expenses.",
+      ],
+      mr: [
+        "नवीन Expenses स्क्रीन: रोजचा खर्च (दूध, गॅस, भाजी…) आणि महिन्याचा खर्च (भाडं, पगार, बिलं) टाका.",
+        "दिवसाच्या हिशोबात किती आले, किती गेले आणि किती कॅश उरली ते दिसतं.",
+        "Reports मध्ये महिन्याचा नफा किंवा तोटा: GST शिवाय विक्री वजा सगळा खर्च.",
+      ],
+      hi: [
+        "नई Expenses स्क्रीन: रोज़ का खर्च (दूध, गैस, सब्ज़ी…) और महीने का खर्च (किराया, वेतन, बिल) डालें.",
+        "दिन के हिसाब में कितना आया, कितना गया और कितनी कैश बची, दिखता है.",
+        "Reports में महीने का मुनाफ़ा या नुकसान: GST के बिना बिक्री घटा सारा खर्च.",
+      ],
+    },
+    href: "/app/expenses",
+  },
+  {
+    id: "2026-12-06-sidebar-fold",
+    date: "2026-12-06",
+    tag: "better",
+    title: { en: "Fold the side menu", mr: "साइड मेनू लहान करा", hi: "साइड मेनू छोटा करें" },
+    points: {
+      en: ["On a computer, tap the icon at the top of the side menu to show only icons and get more space."],
+      mr: ["कॉम्प्युटरवर साइड मेनूच्या वरचा आयकॉन दाबा: फक्त आयकॉन दिसतील आणि जास्त जागा मिळेल."],
+      hi: ["कंप्यूटर पर साइड मेनू के ऊपर का आइकॉन दबाएँ: सिर्फ़ आइकॉन दिखेंगे और ज़्यादा जगह मिलेगी."],
+    },
+  },
+  {
     id: "2026-12-05-table-size",
     date: "2026-12-05",
     tag: "better",

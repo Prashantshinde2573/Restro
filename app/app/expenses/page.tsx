@@ -5,7 +5,10 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { L } from "@/lib/i18n";
 import { inr } from "@/lib/format";
-import { useCurrentOutlet, useMe } from "@/lib/live";
+import { useAccount, useAllCategories, useAllMenu, useCurrentOutlet, useMe } from "@/lib/live";
+import { gstRate } from "@/lib/format";
+import { dailyReport } from "@/lib/report-calc";
+import { ReportButtons } from "@/components/report-buttons";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { categoriesFor, expenseActions, useExpenses } from "@/lib/expenses";
 import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount } from "@/lib/expenses-math";
@@ -34,6 +37,9 @@ export default function ExpensesPage() {
   const toast = useToast();
   const outlet = useCurrentOutlet();
   const me = useMe();
+  const account = useAccount();
+  const menu = useAllMenu();
+  const categories = useAllCategories();
   const all = useExpenses().filter((e) => e.outletId === outlet.id);
   const [tab, setTab] = useState<ExpenseKind>("daily");
   const [day, setDay] = useState(dayKey());
@@ -127,7 +133,17 @@ export default function ExpensesPage() {
             </div>
             {dayOrders.loading && <p className="text-[13px] text-muted">{L("Loading this day's bills…")}</p>}
             <section>
-              <h2 className="mb-2 flex items-center gap-1 px-1 text-[15px] font-semibold">{L("Day's account")}<Hint align="left">{L("What came in on this day's bills and what went out as daily expenses. Monthly expenses are not here: they are in the month's profit & loss.")}</Hint></h2>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                <h2 className="flex items-center gap-1 text-[15px] font-semibold">{L("Day's account")}<Hint align="left">{L("What came in on this day's bills and what went out as daily expenses. Monthly expenses are not here: they are in the month's profit & loss.")}</Hint></h2>
+                <ReportButtons
+                  name={`Restropi-daily-${day}.pdf`}
+                  text={`${account.name || "Restropi"} · ${L("Daily report")} ${day} · ${L("Sales")} ${inr(acc.sales)} · ${L("Expenses")} ${inr(acc.spent)}`}
+                  make={async () => {
+                    const { dailyPdf } = await import("@/lib/report-pdf");
+                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day })]);
+                  }}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 sm:grid-cols-3">
                 {stat(L("Sales collected"), acc.sales, L("Money received on this day's paid bills, with GST."))}
                 {stat(L("Daily expenses"), acc.spent, L("Everything added under Daily for this day."))}
