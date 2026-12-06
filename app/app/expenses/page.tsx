@@ -11,6 +11,7 @@ import { dailyReport } from "@/lib/report-calc";
 import { ReportButtons } from "@/components/report-buttons";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { categoriesFor, expenseActions, floatActions, useCashFloats, useExpenses } from "@/lib/expenses";
+import { useKhataEntries } from "@/lib/khata";
 import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount, okOpening, openingFor } from "@/lib/expenses-math";
 import { Button, Field, Group, Hint, Page, PageHeader, Segmented, Sheet, inputCls } from "@/components/ui";
 import { MonthPicker, ProfitLoss, monthName } from "@/components/profit-loss";
@@ -46,6 +47,7 @@ export default function ExpensesPage() {
   const [month, setMonth] = useState(monthKey());
   const [draft, setDraft] = useState<Draft | null>(null);
   const floats = useCashFloats();
+  const khataLines = useKhataEntries();
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "monthly") setTab("monthly");
@@ -68,7 +70,8 @@ export default function ExpensesPage() {
   const [from, to] = dayRange(day);
   const dayOrders = useOrdersForRange(from, to);
   const opening = openingFor(floats, outlet.id, day);
-  const acc = dayAccount(dayOrders.orders, all, outlet.id, day, opening);
+  const khataCash = khataLines.filter((e) => e.kind === "payment" && e.mode === "cash" && e.outletId === outlet.id && e.date === day).reduce((s, e) => s + e.amount, 0);
+  const acc = dayAccount(dayOrders.orders, all, outlet.id, day, opening, khataCash);
   const openAmt = openDraft === null ? NaN : openDraft.trim() === "" ? 0 : Number(openDraft);
   const saveOpening = () => {
     if (!okOpening(openAmt)) return;
@@ -163,7 +166,7 @@ export default function ExpensesPage() {
                   text={`${account.name || "Restropi"} · ${L("Daily report")} ${day} · ${L("Sales")} ${inr(acc.sales)} · ${L("Expenses")} ${inr(acc.spent)}`}
                   make={async () => {
                     const { dailyPdf } = await import("@/lib/report-pdf");
-                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day, opening })]);
+                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day, opening, khata: khataLines })]);
                   }}
                 />
               </div>
@@ -176,6 +179,7 @@ export default function ExpensesPage() {
                 <span className="text-right">
                   <span className="block text-[12.5px] text-muted">{L("Should be in drawer")}</span>
                   <span className={clsx("block text-[20px] font-semibold tnum", acc.drawer < 0 ? "text-rose" : "text-jade-deep")}>{acc.drawer < 0 ? `− ${inr(-acc.drawer)}` : inr(acc.drawer)}</span>
+                  {acc.khataCash > 0 && <span className="block text-[11.5px] text-muted">{L("incl. {0} khata cash", inr(acc.khataCash))}</span>}
                 </span>
               </button>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 sm:grid-cols-3">

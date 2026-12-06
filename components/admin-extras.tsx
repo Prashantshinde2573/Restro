@@ -10,6 +10,7 @@ import { useToast } from "./toast";
 import { isValidUpi } from "./upi";
 import { DEFAULT_REMINDERS, checkPlanCoupon, deletePlanCoupon, getPlatformSettings, listPlanCoupons, savePlanCoupon, savePlatformSettings, type PlanCoupon, type PlanReminders, type PlatformSettings } from "@/lib/cloud";
 import { cyclePrice, plans } from "@/lib/plans";
+import { ADDON_FEATURES, addonFrom, addonLabel } from "@/lib/addons";
 import { inr } from "@/lib/format";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "Something went wrong");
@@ -116,6 +117,42 @@ export function PlatformSheet({ open, onClose }: { open: boolean; onClose: () =>
               <span className="flex-1 text-[15px]">Email the owner before the plan ends</span>
               <Toggle checked={rem.email} onChange={(v) => setRem({ email: v })} label="Email reminders" />
             </div>
+          </div>
+        </div>
+
+        {/* add-on prices: a higher plan's feature sold on its own */}
+        <div className="space-y-3 border-t border-line pt-5">
+          <div>
+            <div className="text-[16px] font-semibold">Add-on prices</div>
+            <p className="text-[13.5px] text-muted">₹ a month for one feature bought on its own. Empty = not sold to owners (you can still give it free from a restaurant&apos;s page). With a plan for 6 months or a year, add-ons get the same deal (5 or 10 months&apos; price).</p>
+          </div>
+          <div className="overflow-hidden rounded-group bg-surface">
+            {ADDON_FEATURES.map((f) => (
+              <label key={f} className="flex items-center gap-3 border-b border-line/80 px-4 py-2.5 last:border-0">
+                <span className="flex-1">
+                  <span className="block text-[14.5px]">{addonLabel(f)}</span>
+                  <span className="block text-[12px] text-muted">In {addonFrom(f)} and up</span>
+                </span>
+                <span className="text-[14px] text-muted">₹</span>
+                <input
+                  className={clsx(inputCls, "!h-10 !w-24 text-right")}
+                  inputMode="numeric"
+                  placeholder="—"
+                  value={p.addonPrices?.[f] ? String(p.addonPrices[f]) : ""}
+                  onChange={(e) => {
+                    const n = Number(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    setP((x) => {
+                      const next = { ...(x.addonPrices ?? {}) };
+                      if (n > 0) next[f] = n;
+                      else delete next[f];
+                      return { ...x, addonPrices: next };
+                    });
+                  }}
+                  aria-label={`${addonLabel(f)} price a month`}
+                />
+                <span className="text-[13px] text-muted">/mo</span>
+              </label>
+            ))}
           </div>
         </div>
       </div>
@@ -278,6 +315,13 @@ export function planListPrice(planId: string, months: number): number | null {
   const per = months === 6 || months === 12 ? cyclePrice(p, months === 6 ? "half" : "yearly") ?? p.monthly * months : p.monthly * months;
   return per;
 }
+/** The add-ons' part of a renewal by hand, for these months (same deal as the plan). */
+export function addonsListPrice(prices: Partial<Record<string, number>>, addons: readonly string[], months: number): number {
+  return addons.reduce((s, f) => {
+    const m = prices[f] ?? 0;
+    return s + (months === 6 ? m * 5 : months === 12 ? m * 10 : m * months);
+  }, 0);
+}
 export type CouponPick = { code: string; kind: "percent" | "flat"; value: number } | null;
 export const couponOffFor = (c: CouponPick, list: number) => (!c ? 0 : c.kind === "percent" ? Math.round((list * Math.min(100, c.value)) / 100) : Math.min(list, c.value));
 
@@ -367,6 +411,40 @@ function OnlinePlanPay({ open }: { open: boolean }) {
           {hook}
         </button>
       </div>
+    </div>
+  );
+}
+
+/* ---------- add-ons on a restaurant (super admin) ---------- */
+/** The add-on prices (loaded once per sheet). */
+export function useAddonPrices() {
+  const [prices, setPrices] = useState<Partial<Record<string, number>>>({});
+  useEffect(() => {
+    getPlatformSettings().then((p) => setPrices(p.addonPrices ?? {})).catch(() => {});
+  }, []);
+  return prices;
+}
+/** Tick the features this restaurant gets on top of its plan. Ones the plan already has aren't shown. */
+export function AddonPicker({ plan, value, onChange, prices, disabled }: { plan: string; value: readonly string[]; onChange: (next: string[]) => void; prices: Partial<Record<string, number>>; disabled?: boolean }) {
+  const PLAN_RANK = ["starter", "growth", "pro", "chain"];
+  const rank = (x: string) => PLAN_RANK.indexOf(x);
+  const list = ADDON_FEATURES.filter((f) => rank(plan) < rank(addonFrom(f).toLowerCase()));
+  if (!list.length) return <p className="text-[13.5px] text-muted">This plan already has every feature.</p>;
+  return (
+    <div className="overflow-hidden rounded-group bg-surface">
+      {list.map((f) => {
+        const on = value.includes(f);
+        const price = prices[f] ?? 0;
+        return (
+          <div key={f} className="flex items-center justify-between gap-4 border-b border-line/80 px-4 py-2.5 last:border-0">
+            <span>
+              <span className="block text-[14.5px] font-medium">{addonLabel(f)}</span>
+              <span className="block text-[12.5px] text-muted">{price ? `${inr(price)}/month, added to the plan price` : "No price set: free for this restaurant"} · in {addonFrom(f)} and up</span>
+            </span>
+            <Toggle checked={on} label={addonLabel(f)} onChange={(v) => !disabled && onChange(v ? [...value, f] : value.filter((x) => x !== f))} />
+          </div>
+        );
+      })}
     </div>
   );
 }

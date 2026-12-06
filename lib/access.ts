@@ -40,7 +40,8 @@ export type Feature =
   | "payroll"
   | "activity"
   | "waApi"
-  | "expenses";
+  | "expenses"
+  | "khata";
 
 const BOTH: BusinessType[] = ["restaurant", "cafe"];
 export const FEATURES: Record<Feature, { label: string; plan: PlanId; types: BusinessType[] }> = {
@@ -67,6 +68,7 @@ export const FEATURES: Record<Feature, { label: string; plan: PlanId; types: Bus
   menuEngineering: { label: "What's working (menu engineering)", plan: "pro", types: BOTH },
   payroll: { label: "Staff attendance and salary", plan: "growth", types: BOTH },
   expenses: { label: "Cash, expenses and profit", plan: "starter", types: BOTH },
+  khata: { label: "Khata (credit for regular guests)", plan: "growth", types: BOTH },
   activity: { label: "Activity log (who did what)", plan: "growth", types: BOTH },
   waApi: { label: "WhatsApp API (automatic messages)", plan: "pro", types: BOTH },
 };
@@ -81,11 +83,12 @@ export const hasTables = (o: { businessType: BusinessType; mixed?: boolean }) =>
 export const hasCounter = (o: { businessType: BusinessType; mixed?: boolean }) => o.businessType === "cafe" || isMixed(o);
 
 export type FeatureState = "ok" | "plan" | "type";
-export function featureState(f: Feature, plan: PlanId, type: BusinessType | BusinessType[]): FeatureState {
+/** `addons`: features bought on their own (or given by the super admin) on top of the plan. */
+export function featureState(f: Feature, plan: PlanId, type: BusinessType | BusinessType[], addons: readonly string[] = []): FeatureState {
   const m = FEATURES[f];
   const kinds = Array.isArray(type) ? type : [type];
   if (!kinds.some((k) => m.types.includes(k))) return "type";
-  if (!planAtLeast(plan, m.plan)) return "plan";
+  if (!planAtLeast(plan, m.plan) && !addons.includes(f)) return "plan";
   return "ok";
 }
 
@@ -227,6 +230,7 @@ export const ROUTES: { href: string; feature?: Feature; perm?: Perm | Perm[] | "
   { href: "/app/team", feature: "team", perm: "team" },
   { href: "/app/access", feature: "team", perm: "team" },
   { href: "/app/expenses", feature: "expenses", perm: "expenses" },
+  { href: "/app/khata", feature: "khata", perm: "charge" },
   { href: "/app/payroll", feature: "payroll", perm: "payroll" },
   { href: "/app/attendance", feature: "payroll" },
   { href: "/app/guests", feature: "guests", perm: "guests" },

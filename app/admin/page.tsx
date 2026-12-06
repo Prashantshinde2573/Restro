@@ -11,7 +11,8 @@ import { Button, Chips, Field, Pill, Segmented, Sheet, Toggle, inputCls } from "
 import { useToast } from "@/components/toast";
 import { isValidUpi } from "@/components/upi";
 import { ChangePassword, PasswordInput } from "@/components/owner-auth";
-import { PlanCouponField, PlanCouponsSheet, PlatformSheet, couponOffFor, planListPrice, type CouponPick } from "@/components/admin-extras";
+import { AddonPicker, PlanCouponField, PlanCouponsSheet, PlatformSheet, addonsListPrice, couponOffFor, planListPrice, useAddonPrices, type CouponPick } from "@/components/admin-extras";
+import { addonsBeyond } from "@/lib/addons";
 import { planStatus } from "@/lib/plan-status";
 import { fitLogo } from "@/lib/fit-logo";
 import { AdminReportsSheet, eventText } from "@/components/admin-reports";
@@ -277,6 +278,7 @@ export default function AdminPage() {
                     <Pill tone={r.plan === "pro" || r.plan === "chain" ? "sky" : "neutral"}>{planName(r.plan)}</Pill>
                     {r.allowGateway && <span title="Online payments allowed" className="rounded-full bg-jade-soft px-1.5 py-0.5 text-[11px] font-semibold text-jade-deep">₹ online</span>}
                     {r.allowWaApi && <span title="WhatsApp API allowed" className="rounded-full bg-jade-soft px-1.5 py-0.5 text-[11px] font-semibold text-jade-deep">WA API</span>}
+                    {(r.addons ?? []).length > 0 && <span title={`Add-ons: ${(r.addons ?? []).join(", ")}`} className="rounded-full bg-saffron-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">+{(r.addons ?? []).length} add-on{(r.addons ?? []).length === 1 ? "" : "s"}</span>}
                   </span>
                   <span className="text-right lg:text-left">
                     <Pill tone={s.tone}>{s.text}</Pill>
@@ -403,6 +405,7 @@ const blank = {
   months: 1,
   trialDays: 14,
   notes: "",
+  addons: [] as string[],
 };
 
 function AddRestaurant({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (r: { rid: string; ownerEmail: string; tempPassword: string }, name: string) => void }) {
@@ -415,7 +418,10 @@ function AddRestaurant({ open, onClose, onCreated }: { open: boolean; onClose: (
     if (open) { setD(blank); setErr(""); setCoupon(null); }
   }, [open]);
   const paid = d.start === "paid";
-  const list = paid ? planListPrice(d.plan, d.months) : null;
+  const prices = useAddonPrices();
+  const addonsNow = addonsBeyond(d.plan, d.addons);
+  const planPart = paid ? planListPrice(d.plan, d.months) : null;
+  const list = planPart == null ? null : planPart + addonsListPrice(prices, addonsNow, d.months);
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.ownerEmail.trim());
@@ -446,6 +452,7 @@ function AddRestaurant({ open, onClose, onCreated }: { open: boolean; onClose: (
         outlet: { name: d.outletName.trim() || d.city.trim() || "Main", address: d.address.trim(), businessType: d.type, upi: d.upi.trim(), payFirst: d.payFirst },
       });
       // the restaurant is made: keep its trial and what it paid in the plan history (a problem here doesn't undo the restaurant)
+      if (addonsNow.length) await adminUpdate(res.rid, { addons: addonsNow }).catch((e) => toast(`Restaurant made, but the add-ons weren't saved: ${(e as Error).message}`));
       if (!paid) await adminTrial(res.rid, "start", d.trialDays).catch((e) => toast(`Restaurant made, but the trial wasn't marked: ${(e as Error).message}`));
       if (paid && list != null) {
         await adminPlanPayment(res.rid, "new", d.months, list, coupon?.code)
@@ -544,6 +551,9 @@ function AddRestaurant({ open, onClose, onCreated }: { open: boolean; onClose: (
               </div>
             </>
           )}
+          <Field label="Add-ons" hint="Features of a higher plan for this restaurant. A priced add-on is added to what the owner pays.">
+            <AddonPicker plan={d.plan} value={d.addons} onChange={(v) => set("addons", v)} prices={prices} />
+          </Field>
           <Field label="Notes" hint="Only you see these."><input className={inputCls} value={d.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
         </Section>
       </div>
@@ -561,7 +571,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Renewal, one step: how long → (coupon) → see the new dates and the price → renew. */
-function RenewBox({ r, months, setMonths, from, till, coupon, setCoupon, typed, setTyped, busy, onRenew, customPrice, setCustomPrice, onTrial, onTrialAct }: {
+function RenewBox({ r, months, setMonths, from, till, coupon, setCoupon, typed, setTyped, busy, onRenew, customPrice, setCustomPrice, onTrial, onTrialAct, addonsPart = 0 }: {
+  addonsPart?: number;
   r: AdminRestaurant; months: number; setMonths: (m: number) => void; from: number; till: string;
   coupon: CouponPick; setCoupon: (c: CouponPick) => void; typed: string; setTyped: (t: string) => void; busy: boolean; onRenew: () => void;
   customPrice: number; setCustomPrice: (n: number) => void;
@@ -574,8 +585,9 @@ function RenewBox({ r, months, setMonths, from, till, coupon, setCoupon, typed, 
   const left = day(new Date(r.renewsAt).getTime()) - day(Date.now());
   const ended = left < 0;
   const full = p?.monthly ? p.monthly * months : null;
-  const list = planListPrice(r.plan, months);
-  const offer = full != null && list != null ? full - list : 0;
+  const planPart = planListPrice(r.plan, months);
+  const offer = full != null && planPart != null ? full - planPart : 0;
+  const list = planPart != null ? planPart + addonsPart : null;
   const off = list != null ? couponOffFor(coupon, list) : 0;
   const pay = list != null ? list - off : null;
   const waiting = !!typed && !coupon;
@@ -643,6 +655,7 @@ function RenewBox({ r, months, setMonths, from, till, coupon, setCoupon, typed, 
           <div className="mt-3 border-t border-line/70 pt-2">
             <Row l={`${planName(r.plan)} ${inr(p!.monthly!)} × ${months} month${months === 1 ? "" : "s"}`} v={inr(full)} />
             {offer > 0 && <Row l={months === 12 ? "1-year price (2 months free)" : "6-month price (1 month free)"} v={`−${inr(offer)}`} tone="text-jade-deep" />}
+            {addonsPart > 0 && <Row l={`Add-ons (${addonsBeyond(r.plan, r.addons ?? []).join(", ")})`} v={`+${inr(addonsPart)}`} />}
             {coupon && <Row l={`Coupon ${coupon.code} (${coupon.kind === "percent" ? `${coupon.value}% off` : `${inr(coupon.value)} off`})`} v={`−${inr(off)}`} tone="text-jade-deep" />}
             <Row l="Owner pays" v={inr(pay!)} strong />
           </div>
@@ -691,6 +704,7 @@ function RestaurantSheet({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const addonPrices = useAddonPrices();
   const [info, setInfo] = useState({ name: r.name, owner: r.owner, phone: r.phone, city: r.city, notes: r.notes });
   const [date, setDate] = useState(r.renewsAt.slice(0, 10));
   const [del, setDel] = useState(false);
@@ -753,7 +767,8 @@ function RestaurantSheet({
   };
   const extend = (months: number, c: CouponPick) => {
     const iso = renewTill(months);
-    const list = planListPrice(r.plan, months) ?? (customPrice > 0 ? customPrice : null);
+    const planPart = planListPrice(r.plan, months);
+    const list = planPart != null ? planPart + addonsListPrice(addonPrices, addonsBeyond(r.plan, r.addons ?? []), months) : customPrice > 0 ? customPrice : null;
     const use = c && list != null ? c : null;
     const pay = list == null ? null : list - couponOffFor(use, list);
     const msg = `${onTrial ? "Start the paid plan" : "Renew"} till ${dateText(iso)}${pay != null ? ` · owner pays ${inr(pay)}` : ""}${use ? ` (coupon ${use.code})` : ""}`;
@@ -859,6 +874,7 @@ function RestaurantSheet({
             onTrial={onTrial}
             onTrialAct={trialAct}
             onRenew={() => extend(months, coupon)}
+            addonsPart={addonsListPrice(addonPrices, addonsBeyond(r.plan, r.addons ?? []), months)}
           />
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <button type="button" className="text-[13.5px] font-semibold text-muted underline" onClick={() => setFixDate((v) => !v)}>
@@ -993,6 +1009,17 @@ function RestaurantSheet({
           >
             Save details
           </Button>
+        </Section>
+
+        <Section title="Add-ons">
+          <p className="-mt-1 mb-2 text-[13.5px] text-muted">Turn on a higher plan&apos;s feature for {r.name}. It works at once. A priced add-on is charged with the plan when it renews (online, or when you renew here).</p>
+          <AddonPicker
+            plan={r.plan}
+            value={r.addons ?? []}
+            prices={addonPrices}
+            disabled={busy}
+            onChange={(next) => run(() => adminUpdate(r.id, { addons: next }), `Add-ons for ${r.name}: ${next.length ? next.join(", ") : "none"}`)}
+          />
         </Section>
 
         <Section title="Extra features">

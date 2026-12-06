@@ -2,7 +2,7 @@
 
 import { L } from "@/lib/i18n";
 import clsx from "clsx";
-import { Banknote, CheckCircle2, Printer, Clock3, CreditCard, FileText, MessageCircle, QrCode, Users, Minus, Plus, Percent, Layers, Ticket, X, Stamp as StampIcon } from "lucide-react";
+import { BookOpen, Banknote, CheckCircle2, Printer, Clock3, CreditCard, FileText, MessageCircle, QrCode, Users, Minus, Plus, Percent, Layers, Ticket, X, Stamp as StampIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Sheet, inputCls, Pill } from "./ui";
 import { ScanQr } from "./qr";
@@ -14,9 +14,10 @@ import { billFileName, printReceipt, receiptPdfBlob, receiptText } from "./recei
 import { useToast } from "./toast";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
 import { PaymentSplit, paidSum } from "./payment-split";
-import type { BillDiscount, Coupon, Payment, PayMethod } from "@/lib/types";
+import { KhataPicker } from "./khata-picker";
+import type { BillDiscount, Coupon, KhataAccount, Payment, PayMethod } from "@/lib/types";
 
-type Method = "upi" | "cash" | "card" | "mixed" | "split";
+type Method = "upi" | "cash" | "card" | "khata" | "mixed" | "split";
 
 export { billTotals } from "@/lib/bill-totals";
 import { billTotals } from "@/lib/bill-totals";
@@ -112,7 +113,8 @@ export function Checkout({
         setMethod("mixed");
         setMixed([...(prepaid ?? []), { method: "cash", amount: Math.max(0, billTotals(subtotal).total - pre) }]);
       } else {
-        setMethod(preferred ?? "upi");
+        setMethod(preferred && preferred !== "khata" ? preferred : "upi");
+        setKhata(null);
         setMixed([]);
       }
     }
@@ -152,6 +154,8 @@ export function Checkout({
   const perGuest = Math.ceil(t.total / guests);
   const settings = useSettings();
   const splitOn = useFeature("splitByGuest") === "ok";
+  const khataOn = useFeature("khata") === "ok";
+  const [khata, setKhata] = useState<KhataAccount | null>(null);
   const upi = settings.upi;
   const prepaidSum = paidSum(prepaid ?? []);
 
@@ -160,6 +164,7 @@ export function Checkout({
     { v: "cash", label: "Cash", icon: Banknote },
     ...(settings.acceptCard === false ? [] : [{ v: "card" as Method, label: "Card", icon: CreditCard }]),
     { v: "mixed", label: "UPI + Cash", icon: Layers },
+    ...(khataOn ? [{ v: "khata" as Method, label: "Khata", icon: BookOpen }] : []),
     ...(splitOn ? [{ v: "split" as Method, label: "Split by guest", icon: Users }] : []),
   ];
 
@@ -207,7 +212,9 @@ export function Checkout({
         ? mixed.filter((m) => m.amount > 0)
         : method === "split"
           ? [{ method: "upi", amount: t.total }]
-          : [{ method, amount: t.total }];
+          : method === "khata"
+            ? [{ method: "khata", amount: t.total, khataId: khata?.id, khataName: khata?.name }]
+            : [{ method, amount: t.total }];
     setPaidWith(payments);
     if (coupon) couponActions.used(coupon.id, phone);
     // a number typed at billing puts this guest (and the bill) in the guest book
@@ -242,8 +249,8 @@ export function Checkout({
             {paidGuests.length < guests ? L("{0} share{1} left to collect", guests - paidGuests.length, guests - paidGuests.length > 1 ? "s" : "") : L("Close bill · {0}", inr(t.total))}
           </Button>
         ) : (
-          <Button size="lg" className="w-full" disabled={(method === "cash" && (cash ?? t.total) < t.total) || (method === "mixed" && paidSum(mixed) !== t.total)} onClick={finish}>
-            {method === "upi" ? L("UPI received") : method === "cash" ? L("Cash received") : method === "card" ? L("Card approved") : L("All payments received")} · {inr(t.total)}
+          <Button size="lg" className="w-full" disabled={(method === "cash" && (cash ?? t.total) < t.total) || (method === "mixed" && paidSum(mixed) !== t.total) || (method === "khata" && !khata)} onClick={finish}>
+            {method === "upi" ? L("UPI received") : method === "cash" ? L("Cash received") : method === "card" ? L("Card approved") : method === "khata" ? (khata ? L("Put on {0}'s khata", khata.name.split(" ")[0]) : L("Pick a khata")) : L("All payments received")} · {inr(t.total)}
           </Button>
         )
       }
@@ -507,6 +514,8 @@ export function Checkout({
           )}
 
           {method === "mixed" && mixed.length > 0 && <PaymentSplit total={t.total} rows={mixed} onChange={setMixed} />}
+
+          {method === "khata" && <KhataPicker outletId={outlet.id} by={me?.name ?? "Staff"} value={khata} onChange={setKhata} />}
 
           {method === "split" && (
             <div className="rounded-group bg-surface p-4">
