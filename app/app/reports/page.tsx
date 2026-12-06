@@ -7,9 +7,14 @@ import { MonthPicker, ProfitLoss } from "@/components/profit-loss";
 import { monthKey } from "@/lib/expenses-math";
 import { useMemo, useState } from "react";
 import { Button, Group, Page, PageHeader, Segmented, inputCls } from "@/components/ui";
-import { Donut, TrendChart } from "@/components/charts";
+import { TrendChart } from "@/components/charts";
+import { ReportTable, ReportTiles, type RRow } from "@/components/report-table";
+import { useCashFloats, useExpenses } from "@/lib/expenses";
+import { useKhataEntries } from "@/lib/khata";
+import { balances } from "@/lib/khata-math";
+import { openingFor } from "@/lib/expenses-math";
 import { useToast } from "@/components/toast";
-import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useMenu } from "@/lib/live";
+import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useFeature, useMenu } from "@/lib/live";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { DAY_MS, between, byCategory, byDay, byMethod, discountReport, inOutlet, live, paid, startOfDay, taxSplit, topDishes, totals } from "@/lib/stats";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
@@ -99,6 +104,32 @@ export default function ReportsPage() {
   const label = period === "today" ? "today" : period === "custom" ? L("{0}-to-{1}", isoDay(from), isoDay(end)) : L("last-{0}-days", days);
   const rangeText = days === 1 ? niceDay(from) : `${niceDay(from)} – ${niceDay(end)}`;
   const chartDays = Math.min(Math.max(days, 7), CHART_MAX);
+
+  // ---- the tables ----
+  const paidBills = paid(orders);
+  const billsBy = (m: string) => paidBills.filter((o) => (o.payments?.length ? o.payments.some((p) => p.method === m) : (o.payment ?? "cash") === m)).length;
+  const dayFrom = isoDay(from);
+  const dayTo = isoDay(end);
+  const inDays = (d?: string) => !!d && d >= dayFrom && d <= dayTo;
+  const allExpenses = useExpenses();
+  const spends = canPL ? allExpenses.filter((e) => e.kind === "daily" && e.outletId === outlet.id && inDays(e.date)) : [];
+  const spent = spends.reduce((a, e) => a + e.amount, 0);
+  const spentCash = spends.filter((e) => e.mode === "cash").reduce((a, e) => a + e.amount, 0);
+  const spendRows: RRow[] =
+    days === 1
+      ? spends.map((e) => ({ cells: [e.category + (e.note ? ` · ${e.note}` : ""), L(e.mode === "cash" ? "Cash" : e.mode === "upi" ? "UPI" : e.mode === "card" ? "Card" : "Bank"), inr(e.amount)] }))
+      : [...spends.reduce((m, e) => m.set(e.category, (m.get(e.category) ?? 0) + e.amount), new Map<string, number>())].sort((a, b) => b[1] - a[1]).map(([c, v]) => ({ cells: [c, "", inr(v)] }));
+  const khataFeature = useFeature("khata");
+  const canCharge = useCan("charge");
+  const khataOn = khataFeature === "ok" && canCharge;
+  const khataAll = useKhataEntries().filter((e) => e.outletId === outlet.id);
+  const khataIn = khataAll.filter((e) => e.kind === "payment" && inDays(e.date));
+  const khataInSum = khataIn.reduce((a, e) => a + e.amount, 0);
+  const khataInCash = khataIn.filter((e) => e.mode === "cash").reduce((a, e) => a + e.amount, 0);
+  const khataDue = [...balances(khataAll).values()].reduce((a, b) => a + Math.max(0, b.due), 0);
+  const floats = useCashFloats();
+  const opening = days === 1 ? openingFor(floats, outlet.id, dayFrom) : 0;
+  const drawer = opening + methods.cash + khataInCash - spentCash;
 
   // Excel files: every one starts with who / which dates, and carries Date + Day and CGST + SGST
   const dayName = (t: number) => new Date(t).toLocaleDateString("en-IN", { weekday: "long" });
@@ -299,20 +330,16 @@ export default function ReportsPage() {
         </div>
       </PageHeader>
       <Page className="space-y-6">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 lg:grid-cols-4">
-          {[
-            [L("Sales"), inr(t.sales), L("Money received on paid bills, with GST, after discounts")],
-            [L("Paid bills"), String(t.paidOrders), L("Orders paid in this period")],
-            [L("Average bill"), t.avgBill ? inr(t.avgBill) : "—", L("Sales ÷ paid bills")],
-            [L("Discounts given"), inr(disc.total), disc.bills ? `On ${disc.bills} bill${disc.bills === 1 ? "" : "s"} · coupons ${inr(disc.coupon)}` : "Coupons, stamp cards and staff discounts"],
-          ].map(([l, v, h]) => (
-            <div key={l} className="bg-surface p-4">
-              <div className="text-[13px] text-muted">{l}</div>
-              <div className="mt-1 text-[24px] font-semibold tracking-tight tnum">{v}</div>
-              <div className="mt-0.5 text-[12px] leading-snug text-faint">{h}</div>
-            </div>
-          ))}
-        </div>
+        <ReportTiles
+          items={[
+            { label: L("Sales"), value: inr(t.sales), sub: L("{0} paid bills", t.paidOrders) },
+            { label: L("Cash"), value: inr(methods.cash), sub: L("in the drawer") },
+            { label: L("Online"), value: inr(methods.upi + methods.card), sub: L("UPI + card") },
+            khataOn || methods.khata
+              ? { label: L("Khata"), value: inr(methods.khata), sub: L("to be paid later") }
+              : { label: L("Average bill"), value: t.avgBill ? inr(t.avgBill) : "—", sub: L("Sales ÷ paid bills") },
+          ]}
+        />
 
         {orders.length === 0 && (
           <div className="rounded-group bg-surface px-5 py-10 text-center">
@@ -321,105 +348,109 @@ export default function ReportsPage() {
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <Group title={days === 1 ? L("Sales · last 7 days") : days > CHART_MAX ? L("Sales by day · last {0} days of the range", CHART_MAX) : L("Sales by day")}>
-            <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-[26px] font-semibold tracking-tight tnum">{inr(t.sales)}</span>
-              {prevChange !== null && (
-                <span className={prevChange >= 0 ? "rounded-full bg-jade-soft px-2 py-0.5 text-[12.5px] font-semibold text-jade-deep" : "rounded-full bg-rose-soft px-2 py-0.5 text-[12.5px] font-semibold text-rose"}>
-                  {prevChange >= 0 ? "▲" : "▼"} {Math.abs(prevChange)}{L("% vs previous")} {days === 1 ? "day" : L("{0} days", days)}
-                </span>
-              )}
-            </div>
-            <TrendChart
-              data={byDay(all, chartDays, end).map((d, i, arr) => ({ ...d, hint: new Date(startOfDay(end) - (arr.length - 1 - i) * DAY_MS).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) }))}
-              height={230}
-              format={(n) => inr(n)}
-              avgLabel={L("Daily avg")}
-            />
-          </Group>
-          <Group title={L("How guests paid")}>
-            <Donut
-              centerLabel={L("Collected")}
-              format={(n) => inr(n)}
-              parts={[
-                { label: "UPI", value: methods.upi, color: "rgb(var(--jade))" },
-                { label: "Cash", value: methods.cash, color: "rgb(var(--saffron))" },
-                { label: "Card", value: methods.card, color: "rgb(var(--sky))" },
-                ...(methods.khata ? [{ label: "Khata", value: methods.khata, color: "rgb(var(--rose))" }] : []),
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <ReportTable
+              title={L("Sales")}
+              hint={L("Paid bills only. Bills waiting for confirmation are not in sales yet.")}
+              rows={[
+                { cells: [L("Paid bills"), String(t.paidOrders)] },
+                { cells: [L("Average bill"), t.avgBill ? inr(t.avgBill) : "—"] },
+                { cells: [L("Sales without GST"), inr(net)] },
+                { cells: [`CGST ${halfGstLabel()}`, inr(Math.round(t.gst / 2))] },
+                { cells: [`SGST ${halfGstLabel()}`, inr(t.gst - Math.round(t.gst / 2))] },
+                { cells: [L("Discounts given"), disc.total ? `− ${inr(disc.total)}` : inr(0)] },
+                { cells: [L("Total sales (with GST)"), inr(t.sales)], strong: true },
+                ...(prevChange !== null ? [{ cells: [days === 1 ? L("vs the day before") : L("vs the {0} days before", days), `${prevChange >= 0 ? "▲" : "▼"} ${Math.abs(prevChange)}%`], tone: prevChange >= 0 ? ("good" as const) : ("bad" as const) }] : []),
               ]}
             />
-          </Group>
+            <ReportTable
+              title={L("Money received")}
+              head={[L("Method"), L("Bills"), L("Amount")]}
+              rows={[
+                { cells: [L("Cash"), String(billsBy("cash")), inr(methods.cash)] },
+                { cells: ["UPI", String(billsBy("upi")), inr(methods.upi)] },
+                { cells: [L("Card"), String(billsBy("card")), inr(methods.card)] },
+                ...(khataOn || methods.khata ? [{ cells: [L("Khata"), String(billsBy("khata")), inr(methods.khata)] }] : []),
+                { cells: [L("Total"), String(t.paidOrders), inr(methods.cash + methods.upi + methods.card + methods.khata)], strong: true },
+              ]}
+            />
+            {khataOn && (
+              <ReportTable
+                title={L("Khata")}
+                hint={L("Bills on khata are sales, but the money comes later. Money paid into khata is not counted as sales again.")}
+                rows={[
+                  { cells: [days === 1 ? L("Put on khata today") : L("Put on khata"), inr(methods.khata)] },
+                  { cells: [days === 1 ? L("Paid into khata today") : L("Paid into khata"), inr(khataInSum)] },
+                  { cells: [L("Total due (all guests, now)"), inr(khataDue)], strong: true, tone: khataDue > 0 ? "bad" : undefined },
+                ]}
+              />
+            )}
+          </div>
+          <div className="space-y-4">
+            {canPL && (
+              <ReportTable
+                title={days === 1 ? L("Expenses of the day") : L("Daily expenses by category")}
+                head={[L("What for"), days === 1 ? L("Paid by") : "", L("Amount")]}
+                rows={spendRows.length ? [...spendRows, { cells: [L("Total"), "", inr(spent)], strong: true }] : []}
+                empty={L("No expenses added for this period.")}
+              />
+            )}
+            {canPL && days === 1 && (
+              <ReportTable
+                title={L("Cash drawer")}
+                hint={L("Opening cash and money paid into khata in cash are in the drawer but are not sales.")}
+                rows={[
+                  { cells: [L("Opening cash (morning)"), opening ? inr(opening) : L("Not added")] },
+                  { cells: [L("+ Cash from bills"), inr(methods.cash)] },
+                  ...(khataInCash ? [{ cells: [L("+ Khata paid in cash"), inr(khataInCash)] }] : []),
+                  { cells: [L("− Expenses paid in cash"), inr(spentCash)] },
+                  { cells: [L("Should be in the drawer"), inr(drawer)], strong: true, tone: drawer < 0 ? "bad" : "good" },
+                ]}
+              />
+            )}
+            <ReportTable
+              title={L("Top dishes")}
+              hint={L("At menu price, from paid bills.")}
+              head={[L("Dish"), L("Plates"), L("Sales")]}
+              rows={top.map((d) => ({ cells: [d.name, String(d.qty), inr(d.sales)] }))}
+              empty={L("No dishes sold yet.")}
+            />
+            <ReportTable
+              title={L("Sales by category")}
+              hint={L("At menu price, from paid bills.")}
+              head={[L("Category"), L("Sales")]}
+              rows={categories.map((c) => ({ cells: [L(c.label), inr(c.value)] }))}
+              empty={L("Nothing yet.")}
+            />
+          </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Group title={L("Top dishes · menu price")} flush className="lg:col-span-1">
-            {top.length ? (
-              top.map((d, i) => (
-                <div key={d.id} className="flex items-center gap-3 border-b border-line/80 px-4 py-2.5 last:border-0 lg:px-5">
-                  <span className="w-5 text-center text-[13px] font-semibold text-faint tnum">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px]">{d.name}</span>
-                  <span className="text-[13px] text-muted tnum">{d.qty} {L("sold")}</span>
-                  <span className="w-20 text-right text-[14px] font-medium tnum">{inr(d.sales)}</span>
-                </div>
-              ))
-            ) : (
-              <p className="px-4 py-6 text-center text-[14px] text-muted">{L("No dishes sold yet.")}</p>
-            )}
-          </Group>
-
-          <Group title={L("By category · menu price")} flush>
-            {categories.length ? (
-              categories.map((c) => (
-                <div key={c.label} className="flex justify-between border-b border-line/80 px-4 py-2.5 text-[14.5px] last:border-0 lg:px-5">
-                  <span className="text-muted">{L(c.label)}</span>
-                  <span className="font-medium tnum">{inr(c.value)}</span>
-                </div>
-              ))
-            ) : (
-              <p className="px-4 py-6 text-center text-[14px] text-muted">{L("Nothing yet.")}</p>
-            )}
-          </Group>
-
-          <Group title="GST">
-            <div className="space-y-1.5 text-[14px]">
-              {[
-                [L("Taxable sales"), inr(net)],
-                [`CGST ${halfGstLabel()}`, inr(Math.round(t.gst / 2))],
-                [`SGST ${halfGstLabel()}`, inr(t.gst - Math.round(t.gst / 2))],
-                [L("Total with GST"), inr(t.sales)],
-              ].map(([l, v]) => (
-                <div key={l} className="flex justify-between"><span className="text-muted">{l}</span><span className="font-medium tnum">{v}</span></div>
-              ))}
-            </div>
-          </Group>
-        </div>
-
-        <Group title={L("Discounts & coupons")} flush>
-          {disc.total ? (
-            <>
-              {[
-                [L("Coupons"), disc.coupon],
-                [L("Stamp card rewards"), disc.reward],
-                [L("Other discounts (by staff)"), disc.staff],
-              ].map(([l, v]) => (
-                <div key={l as string} className="flex justify-between border-b border-line/80 px-4 py-2.5 text-[14.5px] lg:px-5">
-                  <span className="text-muted">{l}</span>
-                  <span className="font-medium tnum">{inr(v as number)}</span>
-                </div>
-              ))}
-              {disc.coupons.map((c) => (
-                <div key={c.code} className="flex items-center gap-3 border-b border-line/80 px-4 py-2.5 text-[14px] last:border-0 lg:px-5">
-                  <span className="rounded-md bg-sunken px-2 py-0.5 font-mono text-[13px] font-semibold">{c.code}</span>
-                  <span className="flex-1 text-muted">{L("used")} {c.uses} {L("time")}{c.uses === 1 ? "" : "s"}</span>
-                  <span className="font-medium tnum">{inr(c.amount)}</span>
-                </div>
-              ))}
-            </>
-          ) : (
-            <p className="px-4 py-6 text-center text-[14px] text-muted">{L("No discounts in this period. Coupons, stamp card rewards and staff discounts show here once bills are paid with them.")}</p>
-          )}
+        <Group title={days === 1 ? L("Sales · last 7 days") : days > CHART_MAX ? L("Sales by day · last {0} days of the range", CHART_MAX) : L("Sales by day")}>
+          <TrendChart
+            data={byDay(all, chartDays, end).map((d, i, arr) => ({ ...d, hint: new Date(startOfDay(end) - (arr.length - 1 - i) * DAY_MS).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) }))}
+            height={230}
+            format={(n) => inr(n)}
+            avgLabel={L("Daily avg")}
+          />
         </Group>
+
+        <ReportTable
+          title={L("Discounts & coupons")}
+          head={[L("Discount"), L("Used"), L("Amount")]}
+          rows={
+            disc.total
+              ? [
+                  { cells: [L("Coupons"), "", inr(disc.coupon)] },
+                  ...disc.coupons.map((c) => ({ cells: [<span key="c" className="rounded-md bg-sunken px-2 py-0.5 font-mono text-[13px] font-semibold text-ink">{c.code}</span>, L("{0}×", c.uses), inr(c.amount)] })),
+                  { cells: [L("Stamp card rewards"), "", inr(disc.reward)] },
+                  { cells: [L("Other discounts (by staff)"), "", inr(disc.staff)] },
+                  { cells: [L("Total"), String(disc.bills), inr(disc.total)], strong: true },
+                ]
+              : []
+          }
+          empty={L("No discounts in this period. Coupons, stamp card rewards and staff discounts show here once bills are paid with them.")}
+        />
 
         <Group
           title={L("Download")}

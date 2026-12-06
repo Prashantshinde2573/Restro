@@ -18,7 +18,7 @@ export type SectionId = "summary" | "days" | "methods" | "gst" | "items" | "cate
 export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
   { id: "summary", label: "Summary", hint: "Sales, bills, average bill, GST" },
   { id: "days", label: "Sales by day", hint: "Date, day, bills, taxable, CGST, SGST, total" },
-  { id: "methods", label: "How guests paid", hint: "UPI, cash, card" },
+  { id: "methods", label: "Money received", hint: "Cash, UPI, card, khata" },
   { id: "gst", label: "GST summary", hint: "Taxable value and CGST / SGST" },
   { id: "items", label: "Item-wise sales", hint: "Every dish: qty and sales" },
   { id: "categories", label: "Sales by category", hint: "Starters, mains, drinks…" },
@@ -194,11 +194,13 @@ export function ReportBuilder({
     if (has("methods"))
       parts.push(
         sec(
-          "How guests paid",
+          "Money received",
           table(
-            ["Method", "Amount", "Share"],
-            (["upi", "cash", "card", "khata"] as const).filter((m) => m !== "khata" || data.methods.khata > 0).map((m) => [methodLabel[m], money(data.methods[m]), `${mt ? Math.round((data.methods[m] / mt) * 100) : 0}%`]),
-            ["<b>Total</b>", `<b>${money(mt)}</b>`, ""],
+            ["Method", "Bills", "Amount", "Share"],
+            (["cash", "upi", "card", "khata"] as const)
+              .filter((m) => m !== "khata" || data.methods.khata > 0)
+              .map((m) => [methodLabel[m], data.paidList.filter((o) => (o.payments?.length ? o.payments.some((p) => p.method === m) : (o.payment ?? "cash") === m)).length, money(data.methods[m]), `${mt ? Math.round((data.methods[m] / mt) * 100) : 0}%`]),
+            ["<b>Total</b>", data.paidList.length, `<b>${money(mt)}</b>`, ""],
           ),
         ),
       );
@@ -256,9 +258,9 @@ export function ReportBuilder({
       .period{display:inline-block;margin-top:10px;background:#e8f4ee;color:#0b5e41;font-weight:600;border-radius:999px;padding:4px 12px;font-size:12px}
       .filters{margin-top:6px;color:#8a5a00;font-size:12px}
       .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 6px}
-      .kpis div{background:#f4f6f5;border-radius:12px;padding:12px 14px}
-      .kpis span{display:block;color:#5d6863;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
-      .kpis b{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}
+      .kpis div{background:#e2f1eb;border-radius:12px;padding:12px 14px}
+      .kpis span{display:block;color:#2f6b57;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+      .kpis b{display:block;font-size:20px;margin-top:4px;color:#095442;font-variant-numeric:tabular-nums}
       .note{color:#8a5a00;font-size:12px;margin:8px 0 0}
       section{margin-top:22px;break-inside:auto}
       h2{font-size:13px;margin:0 0 8px;color:#0b5e41;text-transform:uppercase;letter-spacing:.06em}
@@ -266,7 +268,7 @@ export function ReportBuilder({
       thead th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#5d6863;font-weight:600;padding:7px 8px;border-bottom:1.5px solid #cfd6d2;background:#f8faf9}
       tbody td{padding:6.5px 8px;border-bottom:1px solid #edf0ee;vertical-align:top}
       tbody tr:nth-child(even) td{background:#fbfcfb}
-      tfoot td{padding:8px;border-top:1.5px solid #17201c;font-weight:600}
+      tfoot td{padding:8px;border-top:1.5px solid #17201c;font-weight:600;background:#f4f6f5}
       .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       .none{color:#8b938f;text-align:center;padding:14px}
       .bar{display:inline-block;width:70px;height:6px;background:#edf0ee;border-radius:9px;overflow:hidden;vertical-align:middle}.bar i{display:block;height:100%;background:#0f7a55;border-radius:9px}

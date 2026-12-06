@@ -63,7 +63,10 @@ function dailyBlock(r: DailyReport, multi: boolean) {
   const exp = r.expenses.length
     ? listTable(
         ["What for", "Paid by", "Added by", "Amount"],
-        r.expenses.map((e) => [`${esc(e.category)}${e.note ? `<div style="color:${C.muted};font-size:12.5px">${esc(e.note)}</div>` : ""}`, esc(MODE[e.mode] ?? e.mode), esc(e.by), money(e.amount)]),
+        [
+          ...r.expenses.map((e) => [`${esc(e.category)}${e.note ? `<div style="color:${C.muted};font-size:12.5px">${esc(e.note)}</div>` : ""}`, esc(MODE[e.mode] ?? e.mode), esc(e.by), money(e.amount)]),
+          ["<b>Total</b>", "", "", `<b>${money(r.spent)}</b>`],
+        ],
       )
     : note("No expenses added for this day.");
   return `${multi ? `<div style="font-family:${FONT};font-size:17px;font-weight:700;color:${C.ink};margin:26px 0 10px;padding-top:18px;border-top:2px solid ${C.line}">${esc(r.outletName)}</div>` : ""}
@@ -71,32 +74,37 @@ function dailyBlock(r: DailyReport, multi: boolean) {
     { label: "Sales", value: money(r.sales) },
     { label: "Cash", value: money(r.cash) },
     { label: "Online (UPI + card)", value: money(r.online) },
+    ...(r.khataGiven || r.khataDue ? [{ label: "Khata", value: money(r.khataGiven) }] : []),
   ])}
   ${heading("Sales")}
   ${sumTable([
     { label: "Paid bills", value: String(r.bills) },
-    { label: "Sales (with GST)", value: money(r.sales), strong: true },
-    { label: "GST in sales", value: money(r.gst) },
-    { label: "Sales without GST", value: money(r.netSales) },
     { label: "Average bill", value: money(r.avgBill) },
-    { label: "Discounts given", value: money(r.discounts) },
+    { label: "Sales without GST", value: money(r.netSales) },
+    { label: "GST in sales", value: money(r.gst) },
+    { label: "Discounts given", value: r.discounts ? minus(r.discounts) : money(0) },
     ...(r.cancelled ? [{ label: "Cancelled orders", value: String(r.cancelled) }] : []),
+    { label: "Total sales (with GST)", value: money(r.sales), strong: true },
   ])}
   ${heading("Money received")}
-  ${sumTable([
-    { label: "Cash", value: money(r.methods.cash) },
-    { label: "UPI", value: money(r.methods.upi) },
-    { label: "Card", value: money(r.methods.card) },
-    { label: "Online total (UPI + card)", value: money(r.online), strong: true },
-    ...(r.khataGiven ? [{ label: "On khata (to be paid later)", value: money(r.khataGiven) }] : []),
-  ])}
+  ${listTable(
+    ["Method", "Bills", "Amount"],
+    [
+      ["Cash", String(r.methodBills.cash), money(r.methods.cash)],
+      ["UPI", String(r.methodBills.upi), money(r.methods.upi)],
+      ["Card", String(r.methodBills.card), money(r.methods.card)],
+      ...(r.khataGiven ? [["Khata", String(r.methodBills.khata), money(r.methods.khata)]] : []),
+      [`<b>Total</b>`, `<b>${r.bills}</b>`, `<b>${money(r.methods.cash + r.methods.upi + r.methods.card + r.methods.khata)}</b>`],
+    ],
+  )}
   ${
-    r.khataGiven || r.khataIn.total
+    r.khataGiven || r.khataIn.total || r.khataDue
       ? heading("Khata") +
         sumTable([
-          { label: "Bills put on khata today", value: money(r.khataGiven) },
-          { label: "Paid into khatas today", value: money(r.khataIn.total), strong: true },
+          { label: "Put on khata today", value: money(r.khataGiven) },
+          { label: "Paid into khata today", value: money(r.khataIn.total) },
           ...(r.khataIn.total ? [{ label: "of which cash / UPI / card", value: `${money(r.khataIn.cash)} / ${money(r.khataIn.upi)} / ${money(r.khataIn.card)}` }] : []),
+          ...(r.khataDue !== undefined ? [{ label: "Total due (all guests, now)", value: money(r.khataDue), strong: true, color: r.khataDue > 0 ? ROSE : C.jadeDeep }] : []),
         ])
       : ""
   }
