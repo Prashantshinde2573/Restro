@@ -2,8 +2,8 @@
 import { env, log } from "@/lib/server/env";
 import { json, sameSite } from "@/lib/server/http";
 import { admin, caller } from "@/lib/server/supabase-admin";
-import { DEFAULTS, EMAIL_RE, TIME_RE, sendDaily, sendMonthly, toSettings } from "@/lib/server/reports";
-import { istParts } from "@/lib/report-calc";
+// settings only here; the report and PDF code loads when a report is actually sent
+import { DEFAULTS, EMAIL_RE, TIME_RE, toSettings } from "@/lib/server/report-settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +56,8 @@ export async function POST(req: Request) {
     const { count } = await db.from("email_log").select("id", { count: "exact", head: true }).eq("kind", "report_now").eq("key", rid).gte("at", since);
     if ((count ?? 0) >= 10) return json({ error: "That's enough for today. Try again tomorrow." }, 429);
     await db.from("email_log").insert({ kind: "report_now", key: rid });
+    const { sendDaily, sendMonthly } = await import("@/lib/server/reports");
+    const { istParts } = await import("@/lib/report-calc");
     const p = istParts(Date.now());
     try {
       const res = body.send === "daily" ? await sendDaily(rid, p.day, to) : await sendMonthly(rid, p.month, to);
