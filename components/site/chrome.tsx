@@ -1,7 +1,7 @@
 "use client";
 
 // Website navigation and footer (home, pricing).
-import { DEFAULT_CONTACT_EMAIL, DEFAULT_CONTACT_WHATSAPP } from "@/lib/config";
+import { DEFAULT_CONTACT_EMAIL, CONTACT_WHATSAPP } from "@/lib/config";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -193,7 +193,7 @@ export function MobileCta() {
 }
 
 // Set these in .env.local to show your contact details on the home page.
-export const CONTACT_WA = (process.env.NEXT_PUBLIC_CONTACT_WHATSAPP || DEFAULT_CONTACT_WHATSAPP).replace(/\D/g, "");
+export const CONTACT_WA = CONTACT_WHATSAPP;
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || DEFAULT_CONTACT_EMAIL;
 
 /** "Book a free demo" dialog. Any link to #contact opens it. */

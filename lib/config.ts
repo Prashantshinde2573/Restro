@@ -4,7 +4,8 @@
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://gguwfynlyihsigpcztdp.supabase.co";
 export const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_zHDeSY2ktTUPKIrOIafTOg_-xfJg0q9";
 
-// Public contact details on the website. .env.local (NEXT_PUBLIC_CONTACT_WHATSAPP / _EMAIL) wins;
-// otherwise these are used. WhatsApp: country code + number, digits only (e.g. 919876543210).
-export const DEFAULT_CONTACT_WHATSAPP = "";
+// Public contact details on the website. WhatsApp: country code + number, digits only.
+export const DEFAULT_CONTACT_WHATSAPP = "919359747547";
+/** The WhatsApp number on the website and in Help (a 10-digit Indian number gets 91 in front). */
+export const CONTACT_WHATSAPP = ((d) => (d.length === 10 ? `91${d}` : d))(DEFAULT_CONTACT_WHATSAPP.replace(/\D/g, ""));
 export const DEFAULT_CONTACT_EMAIL = "support@restropi.com";
