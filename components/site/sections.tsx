@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useRef, type ComponentType, type ReactNode } from "react";
-import { IconArrow, IconForecast, IconPoster, IconPulse, IconShield, IconSplit, IconVoice } from "./icons";
+import { IconArrow, IconForecast, IconPoster, IconPulse, IconShield, IconSplit, IconVoice, IconBill, IconReports } from "./icons";
 import { PulseNote } from "./mockups";
 import { SectionHead } from "./head";
 import { Swipe } from "./swipe";
@@ -116,6 +116,8 @@ const only: { icon: Icon; t: string; d: string }[] = [
   { icon: IconForecast, t: "Know tomorrow's prep today", d: "A prep list for tomorrow, based on what sold on the same day in the last four weeks." },
   { icon: IconShield, t: "Leak guard", d: "Flags cancelled orders and discounts every week, and shows who made them." },
   { icon: IconPoster, t: "Festival posters, ready to share", d: "Before every festival, a greeting poster with your name, logo and phone, and your offer on it. One tap to WhatsApp." },
+  { icon: IconBill, t: "Know your real profit", d: "Add the morning's change and the day's spends. See the cash that should be in the drawer, and the month's profit after salary and rent." },
+  { icon: IconReports, t: "Your day's report, in your inbox", d: "Every night at the time you pick: sales, cash, UPI, expenses and the drawer, as a neat PDF. Share it on WhatsApp in one tap." },
 ];
 
 function TiltCard({ className, children }: { className?: string; children: ReactNode }) {

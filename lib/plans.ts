@@ -10,7 +10,7 @@ export const plans: Plan[] = [
     yearly: 6990,
     blurb: "For a café or a single small outlet.",
     outlets: "1 outlet · 3 staff logins",
-    features: ["QR ordering and payment from the table", "Billing with UPI QR and GST", "Menu and tables", "Kitchen orders (KOT) on phone or tablet", "WhatsApp e-bills", "Daily sales report"],
+    features: ["QR ordering and payment from the table", "Billing with UPI QR and GST", "Menu and tables", "Kitchen orders (KOT) on phone or tablet", "WhatsApp e-bills", "Cash & expenses with monthly profit & loss", "Daily report on email and WhatsApp (PDF)"],
   },
   {
     id: "growth",
