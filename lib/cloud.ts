@@ -653,12 +653,20 @@ export function connect(rid: string, role: Role, uid: string) {
     };
     const load = (tries: number): void => {
       touched.clear(); // only changes that arrive while this load is on its way beat it
-      void fetchRows().then(({ data, error }) => {
+      void fetchRows()
+        .catch((e: unknown) => ({ data: null, error: { message: `Failed to fetch: ${(e as Error)?.message ?? e}`, code: "" as string | undefined } }))
+        .then(({ data, error }) => {
       if (connected?.rid !== rid) return;
-      // a network hiccup (not a "not allowed"): try again before giving up
-      if (error && tries > 0 && /fetch|network|timeout|Failed|503|502|504/i.test(`${error.message} ${error.code ?? ""}`)) {
-        setTimeout(() => load(tries - 1), 1200 * (4 - tries));
-        return;
+      // a network hiccup (not a "not allowed"): try again, and never empty the list because of it
+      if (error && /fetch|network|timeout|Failed|aborted|load failed|503|502|504|500/i.test(`${error.message} ${error.code ?? ""}`)) {
+        if (tries > 0) {
+          setTimeout(() => load(tries - 1), 1200 * (4 - tries));
+          return;
+        }
+        // still failing: keep showing what this device has, and try again in a while
+        setReady(b.key, true);
+        setTimeout(() => connected?.rid === rid && load(1), 20_000);
+        return report(error);
       }
       if (error) {
         // not allowed (or the table isn't there yet): don't keep showing an old copy
