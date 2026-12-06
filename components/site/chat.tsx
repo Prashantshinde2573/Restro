@@ -20,7 +20,7 @@ type QA = { q: string; a: ReactNode };
 const faqs: QA[] = [
   {
     q: "What is Restropi?",
-    a: "One app to run your café or restaurant: billing with GST and UPI QR, orders sent to the kitchen on a phone or tablet, tables and QR ordering, stock, staff attendance and salary, cash and expenses with monthly profit, and reports (a daily report can come to your email every night). It works on the phone, tablet or laptop you already have.",
+    a: "One app to run your café or restaurant: billing with GST and UPI QR, orders sent to the kitchen on a phone or tablet, tables and QR ordering, stock, staff attendance and salary, cash and expenses with monthly profit, khata for regulars who pay later, and reports in clear tables (a daily report can come to your email every night). Need one feature of a higher plan? Add just that one. It works on the phone, tablet or laptop you already have.",
   },
   {
     q: "How much does it cost?",

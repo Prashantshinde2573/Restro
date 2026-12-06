@@ -14,6 +14,89 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-07-khata",
+    date: "2026-12-07",
+    tag: "new",
+    title: { en: "Khata: regulars pay later", mr: "खाते: नेहमीचे ग्राहक नंतर पैसे देतात", hi: "खाता: नियमित ग्राहक बाद में पैसे देते हैं" },
+    points: {
+      en: [
+        "At billing pick Khata and the guest (or add a new one). The bill goes on their khata.",
+        "Khata screen: who owes what, every bill and payment. Tap Receive payment when they pay (cash, UPI or card).",
+        "Send each guest today's khata on WhatsApp in one tap, or anytime from their page.",
+        "Khata bills count as sales once. Cash paid in later goes in the drawer, not in sales again.",
+      ],
+      mr: [
+        "Bill करताना Khata आणि ग्राहक निवडा (किंवा नवीन जोडा). Bill त्यांच्या खात्यावर लागतं.",
+        "खाते screen: कोणाची किती बाकी, प्रत्येक bill आणि जमा. पैसे दिले की Receive payment दाबा (cash, UPI किंवा card).",
+        "प्रत्येक ग्राहकाला आजचं खाते एका टॅपने WhatsApp वर पाठवा, किंवा कधीही त्यांच्या पानावरून.",
+        "खात्याचं bill विक्रीत एकदाच मोजलं जातं. नंतर cash ने जमा झालेले पैसे गल्ल्यात येतात, विक्रीत पुन्हा नाही.",
+      ],
+      hi: [
+        "बिल करते समय Khata और ग्राहक चुनें (या नया जोड़ें). बिल उनके खाते में जुड़ता है.",
+        "खाता स्क्रीन: किसका कितना बाकी, हर बिल और जमा. पैसे मिलने पर Receive payment दबाएँ (cash, UPI या card).",
+        "हर ग्राहक को आज का खाता एक टैप में WhatsApp पर भेजें, या कभी भी उनके पेज से.",
+        "खाते का बिल बिक्री में एक बार गिना जाता है. बाद में कैश से जमा पैसे गल्ले में आते हैं, बिक्री में दोबारा नहीं.",
+      ],
+    },
+    href: "/app/khata",
+  },
+  {
+    id: "2026-12-07-reports-tables",
+    date: "2026-12-07",
+    tag: "better",
+    title: { en: "Reports in clear tables", mr: "रिपोर्ट स्पष्ट टेबलमध्ये", hi: "रिपोर्ट साफ़ टेबल में" },
+    points: {
+      en: [
+        "On top: sales, cash, online and khata. Below: tables with a total at the end.",
+        "Money received now shows how many bills each way. The day's cash drawer is right there.",
+        "The PDF and the email report have the same tables, in the same order.",
+      ],
+      mr: [
+        "वर: विक्री, cash, online आणि खाते. खाली: शेवटी एकूण असलेली टेबल्स.",
+        "पैसे मिळाले मध्ये प्रत्येक पद्धतीची किती bills ते दिसतं. दिवसाचा गल्ला तिथेच.",
+        "PDF आणि ईमेल रिपोर्टमध्ये हीच टेबल्स, याच क्रमाने.",
+      ],
+      hi: [
+        "ऊपर: बिक्री, cash, online और खाता. नीचे: आखिर में कुल वाली टेबल.",
+        "पैसे मिले में हर तरीके के कितने बिल, यह दिखता है. दिन का गल्ला वहीं.",
+        "PDF और ईमेल रिपोर्ट में यही टेबल, इसी क्रम में.",
+      ],
+    },
+    href: "/app/reports",
+  },
+  {
+    id: "2026-12-07-addons",
+    date: "2026-12-07",
+    tag: "new",
+    title: { en: "Add-ons: just the feature you need", mr: "Add-ons: फक्त हवं ते feature", hi: "Add-ons: सिर्फ़ ज़रूरी feature" },
+    points: {
+      en: ["Need one feature of a higher plan? Open it and tap Only this. You pay for that feature only, and it renews with your plan."],
+      mr: ["वरच्या plan मधलं एकच feature हवं? ते उघडा आणि Only this दाबा. फक्त त्या feature चे पैसे, आणि ते plan सोबत renew होतं."],
+      hi: ["ऊपर के plan का एक feature चाहिए? उसे खोलें और Only this दबाएँ. सिर्फ़ उसी feature के पैसे, और वह plan के साथ renew होता है."],
+    },
+  },
+  {
+    id: "2026-12-06-opening-cash",
+    date: "2026-12-06",
+    tag: "new",
+    title: { en: "Opening cash: know what should be in the drawer", mr: "सकाळचे सुट्टे: गल्ल्यात किती असायला हवेत", hi: "सुबह के खुले पैसे: गल्ले में कितना होना चाहिए" },
+    points: {
+      en: [
+        "Cash & expenses → Daily: add the change you put in the drawer in the morning.",
+        "Should be in drawer = morning change + cash from bills − expenses paid in cash. Profit doesn't change.",
+      ],
+      mr: [
+        "गल्ला आणि खर्च → Daily: सकाळी गल्ल्यात ठेवलेले सुट्टे टाका.",
+        "गल्ल्यात असायला हवेत = सकाळचे सुट्टे + bills ची cash − cash ने केलेला खर्च. नफा बदलत नाही.",
+      ],
+      hi: [
+        "गल्ला और खर्च → Daily: सुबह गल्ले में रखे खुले पैसे डालें.",
+        "गल्ले में होने चाहिए = सुबह के खुले पैसे + बिलों का कैश − कैश से किया खर्च. मुनाफ़ा नहीं बदलता.",
+      ],
+    },
+    href: "/app/expenses",
+  },
+  {
     id: "2026-12-06-reports-email",
     date: "2026-12-06",
     tag: "new",
