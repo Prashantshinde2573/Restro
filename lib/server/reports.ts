@@ -3,8 +3,9 @@
 import { admin } from "./supabase-admin";
 import { FROM_SUPPORT, log, mask } from "./env";
 import { sendEmail } from "./resend";
+import { dailyReportEmail, monthlyReportEmail } from "./report-email";
 import { dailyReport, istDayRange, istMonthRange, istParts, monthlyReport } from "@/lib/report-calc";
-import { dailyPdf, monthlyPdf, rs } from "@/lib/report-pdf";
+import { dailyPdf, monthlyPdf } from "@/lib/report-pdf";
 import type { CashFloat, Category, Expense, MenuItem, Order, Outlet } from "@/lib/types";
 
 import { EMAIL_RE, toSettings, type ReportRow as Row } from "./report-settings";
@@ -63,7 +64,6 @@ async function load(rid: string, from: number, to: number, months: string[]) {
 }
 const gstOf = (o: Outlet) => (typeof o.gstRate === "number" && o.gstRate >= 0 && o.gstRate < 1 ? o.gstRate : 0.05);
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export async function sendDaily(rid: string, day: string, to: string) {
   const [from, end] = istDayRange(day);
@@ -72,11 +72,8 @@ export async function sendDaily(rid: string, day: string, to: string) {
   const openingOf = (outletId: string) => floats.find((f) => f.outletId === outletId)?.amount ?? 0;
   const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id) }));
   const pdf = await dailyPdf(d.name, reports);
-  const sum = reports.reduce((s, r) => ({ sales: s.sales + r.sales, cash: s.cash + r.cash, online: s.online + r.online, spent: s.spent + r.spent, bills: s.bills + r.bills, opening: s.opening + r.opening, drawer: s.drawer + r.drawer }), { sales: 0, cash: 0, online: 0, spent: 0, bills: 0, opening: 0, drawer: 0 });
-  const lines: [string, string][] = [["Paid bills", String(sum.bills)], ["Sales", rs(sum.sales)], ["Cash", rs(sum.cash)], ["Online (UPI + card)", rs(sum.online)], ["Expenses", rs(sum.spent)], ["Left after expenses", rs(sum.sales - sum.spent)], ...(sum.opening ? ([["Opening cash", rs(sum.opening)]] as [string, string][]) : []), ["Should be in the drawer", rs(sum.drawer)]];
-  const text = `${d.name} · daily report for ${day}\n\n${lines.map(([a, b]) => `${a}: ${b}`).join("\n")}\n\nThe full report is attached (PDF).`;
-  const html = `<div style="font-family:Arial,sans-serif;color:#16201C"><p style="color:#0E7A5F;font-weight:bold">${esc(d.name)}</p><h2 style="margin:0 0 12px">Daily report · ${day}</h2><table cellpadding="6" style="border-collapse:collapse">${lines.map(([a, b]) => `<tr><td style="color:#56635D">${a}</td><td style="font-weight:bold;text-align:right">${esc(b)}</td></tr>`).join("")}</table><p>The full report is attached (PDF).</p><p style="color:#8A958F;font-size:12px">Sent by Restropi. Change the time or turn this off in Settings → Reports by email.</p></div>`;
-  return sendEmail({ from: FROM_SUPPORT, to, subject: `${d.name} · Daily report ${day}`, html, text, tag: "daily_report", attachments: [{ filename: `Restropi-daily-${day}.pdf`, content: b64(pdf) }] });
+  const mail = dailyReportEmail(d.name, day, reports);
+  return sendEmail({ from: FROM_SUPPORT, to, ...mail, tag: "daily_report", attachments: [{ filename: `Restropi-daily-${day}.pdf`, content: b64(pdf) }] });
 }
 
 export async function sendMonthly(rid: string, month: string, to: string) {
@@ -84,11 +81,8 @@ export async function sendMonthly(rid: string, month: string, to: string) {
   const d = await load(rid, from, end, [month]);
   const reports = d.outlets.map((o) => monthlyReport({ orders: d.orders, expenses: d.expenses, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), month }));
   const pdf = await monthlyPdf(d.name, reports);
-  const sum = reports.reduce((s, r) => ({ net: s.net + r.netSales, exp: s.exp + r.expenses, profit: s.profit + r.profit }), { net: 0, exp: 0, profit: 0 });
-  const lines: [string, string][] = [["Sales without GST", rs(sum.net)], ["Expenses", rs(sum.exp)], [sum.profit < 0 ? "Loss" : "Profit", rs(Math.abs(sum.profit))]];
-  const text = `${d.name} · profit & loss for ${month}\n\n${lines.map(([a, b]) => `${a}: ${b}`).join("\n")}\n\nThe full report is attached (PDF).`;
-  const html = `<div style="font-family:Arial,sans-serif;color:#16201C"><p style="color:#0E7A5F;font-weight:bold">${esc(d.name)}</p><h2 style="margin:0 0 12px">Profit &amp; loss · ${month}</h2><table cellpadding="6" style="border-collapse:collapse">${lines.map(([a, b]) => `<tr><td style="color:#56635D">${a}</td><td style="font-weight:bold;text-align:right">${esc(b)}</td></tr>`).join("")}</table><p>The full report with every expense is attached (PDF).</p><p style="color:#8A958F;font-size:12px">Sent by Restropi. Turn this off in Settings → Reports by email.</p></div>`;
-  return sendEmail({ from: FROM_SUPPORT, to, subject: `${d.name} · Profit & loss ${month}`, html, text, tag: "monthly_report", attachments: [{ filename: `Restropi-profit-loss-${month}.pdf`, content: b64(pdf) }] });
+  const mail = monthlyReportEmail(d.name, month, reports);
+  return sendEmail({ from: FROM_SUPPORT, to, ...mail, tag: "monthly_report", attachments: [{ filename: `Restropi-profit-loss-${month}.pdf`, content: b64(pdf) }] });
 }
 
 /** Every 15 minutes: send what is due. Each report goes once (last_daily / last_monthly). */

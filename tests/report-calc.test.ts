@@ -86,3 +86,23 @@ describe("PDF", () => {
     expect(m.length).toBeGreaterThan(1000);
   });
 });
+
+import { dailyReportEmail, monthlyReportEmail } from "@/lib/server/report-email";
+describe("report emails", () => {
+  const base = dailyReport({ orders, expenses, menu: [], categories: [], outletId: "o1", outletName: "", gst: 0.05, day: "2026-12-05" });
+  it("says 'Not added' when there is no opening cash, and shows it when there is", () => {
+    const none = dailyReportEmail("Cafe <b>", "2026-12-05", [base]);
+    expect(none.html).toContain("Not added");
+    expect(none.html).not.toContain("Cafe <b>"); // names are escaped
+    expect(none.text).toContain("Opening cash: Not added");
+    const withCash = dailyReportEmail("Cafe", "2026-12-05", [dailyReport({ orders, expenses, menu: [], categories: [], outletId: "o1", outletName: "", gst: 0.05, day: "2026-12-05", opening: 2000 })]);
+    expect(withCash.text).toContain("Opening cash: Rs. 2,000");
+    expect(withCash.html).toContain("Made on");
+  });
+  it("monthly email shows profit or loss", () => {
+    const m = monthlyReport({ orders, expenses, outletId: "o1", outletName: "", gst: 0.05, month: "2026-12" });
+    const e = monthlyReportEmail("Cafe", "2026-12", [m]);
+    expect(e.subject).toContain("Profit & loss");
+    expect(e.text).toMatch(/(Profit|Loss): Rs\./);
+  });
+});
