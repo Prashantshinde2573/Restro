@@ -58,12 +58,16 @@ export interface DailyReport {
   left: number;
   /** cash collected − daily expenses paid in cash */
   cashLeft: number;
+  /** opening cash put in the drawer (0 when none) */
+  opening: number;
+  /** opening + cash collected − expenses paid in cash */
+  drawer: number;
   topDishes: { name: string; qty: number; sales: number }[];
   categories: { name: string; sales: number }[];
   channels: { name: string; bills: number }[];
 }
 
-export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string }): DailyReport {
+export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number }): DailyReport {
   const { orders, expenses, menu, categories, outletId, outletName, gst, day } = input;
   const [from, to] = istDayRange(day);
   const all = mineOrders(orders, outletId, from, to);
@@ -112,6 +116,8 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
     spentCash,
     left: money(sales - spent),
     cashLeft: money(methods.cash - spentCash),
+    opening: money(Math.max(0, input.opening ?? 0)),
+    drawer: money(Math.max(0, input.opening ?? 0) + methods.cash - spentCash),
     topDishes: [...dish.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),
     categories: [...cats.entries()].map(([name, s]) => ({ name, sales: s })).sort((a, b) => b.sales - a.sales),
     channels: [...ch.entries()].map(([name, n]) => ({ name, bills: n })).sort((a, b) => b.bills - a.bills),

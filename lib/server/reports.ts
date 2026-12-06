@@ -5,7 +5,7 @@ import { FROM_SUPPORT, log, mask } from "./env";
 import { sendEmail } from "./resend";
 import { dailyReport, istDayRange, istMonthRange, istParts, monthlyReport } from "@/lib/report-calc";
 import { dailyPdf, monthlyPdf, rs } from "@/lib/report-pdf";
-import type { Category, Expense, MenuItem, Order, Outlet } from "@/lib/types";
+import type { CashFloat, Category, Expense, MenuItem, Order, Outlet } from "@/lib/types";
 
 export interface ReportSettings {
   email: string;
@@ -84,10 +84,12 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export async function sendDaily(rid: string, day: string, to: string) {
   const [from, end] = istDayRange(day);
   const d = await load(rid, from, end, [day.slice(0, 7)]);
-  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day }));
+  const floats = await paged<CashFloat>((a, b) => admin().from("cash_floats").select("id, data").eq("rid", rid).eq("data->>date", day).order("id").range(a, b));
+  const openingOf = (outletId: string) => floats.find((f) => f.outletId === outletId)?.amount ?? 0;
+  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id) }));
   const pdf = await dailyPdf(d.name, reports);
-  const sum = reports.reduce((s, r) => ({ sales: s.sales + r.sales, cash: s.cash + r.cash, online: s.online + r.online, spent: s.spent + r.spent, bills: s.bills + r.bills }), { sales: 0, cash: 0, online: 0, spent: 0, bills: 0 });
-  const lines: [string, string][] = [["Paid bills", String(sum.bills)], ["Sales", rs(sum.sales)], ["Cash", rs(sum.cash)], ["Online (UPI + card)", rs(sum.online)], ["Expenses", rs(sum.spent)], ["Left after expenses", rs(sum.sales - sum.spent)]];
+  const sum = reports.reduce((s, r) => ({ sales: s.sales + r.sales, cash: s.cash + r.cash, online: s.online + r.online, spent: s.spent + r.spent, bills: s.bills + r.bills, opening: s.opening + r.opening, drawer: s.drawer + r.drawer }), { sales: 0, cash: 0, online: 0, spent: 0, bills: 0, opening: 0, drawer: 0 });
+  const lines: [string, string][] = [["Paid bills", String(sum.bills)], ["Sales", rs(sum.sales)], ["Cash", rs(sum.cash)], ["Online (UPI + card)", rs(sum.online)], ["Expenses", rs(sum.spent)], ["Left after expenses", rs(sum.sales - sum.spent)], ...(sum.opening ? ([["Opening cash", rs(sum.opening)]] as [string, string][]) : []), ["Should be in the drawer", rs(sum.drawer)]];
   const text = `${d.name} · daily report for ${day}\n\n${lines.map(([a, b]) => `${a}: ${b}`).join("\n")}\n\nThe full report is attached (PDF).`;
   const html = `<div style="font-family:Arial,sans-serif;color:#16201C"><p style="color:#0E7A5F;font-weight:bold">${esc(d.name)}</p><h2 style="margin:0 0 12px">Daily report · ${day}</h2><table cellpadding="6" style="border-collapse:collapse">${lines.map(([a, b]) => `<tr><td style="color:#56635D">${a}</td><td style="font-weight:bold;text-align:right">${esc(b)}</td></tr>`).join("")}</table><p>The full report is attached (PDF).</p><p style="color:#8A958F;font-size:12px">Sent by Restropi. Change the time or turn this off in Settings → Reports by email.</p></div>`;
   return sendEmail({ from: FROM_SUPPORT, to, subject: `${d.name} · Daily report ${day}`, html, text, tag: "daily_report", attachments: [{ filename: `Restropi-daily-${day}.pdf`, content: b64(pdf) }] });

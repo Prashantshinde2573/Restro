@@ -10,8 +10,8 @@ import { gstRate } from "@/lib/format";
 import { dailyReport } from "@/lib/report-calc";
 import { ReportButtons } from "@/components/report-buttons";
 import { useOrdersForRange } from "@/lib/report-orders";
-import { categoriesFor, expenseActions, useExpenses } from "@/lib/expenses";
-import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount } from "@/lib/expenses-math";
+import { categoriesFor, expenseActions, floatActions, useCashFloats, useExpenses } from "@/lib/expenses";
+import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount, okOpening, openingFor } from "@/lib/expenses-math";
 import { Button, Field, Group, Hint, Page, PageHeader, Segmented, Sheet, inputCls } from "@/components/ui";
 import { MonthPicker, ProfitLoss, monthName } from "@/components/profit-loss";
 import { useToast } from "@/components/toast";
@@ -45,6 +45,8 @@ export default function ExpensesPage() {
   const [day, setDay] = useState(dayKey());
   const [month, setMonth] = useState(monthKey());
   const [draft, setDraft] = useState<Draft | null>(null);
+  const floats = useCashFloats();
+  const [openDraft, setOpenDraft] = useState<string | null>(null);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "monthly") setTab("monthly");
   }, []);
@@ -52,7 +54,15 @@ export default function ExpensesPage() {
   // the day's account: that day's bills (every bill of the day, not only the ones loaded) and daily expenses
   const [from, to] = dayRange(day);
   const dayOrders = useOrdersForRange(from, to);
-  const acc = dayAccount(dayOrders.orders, all, outlet.id, day);
+  const opening = openingFor(floats, outlet.id, day);
+  const acc = dayAccount(dayOrders.orders, all, outlet.id, day, opening);
+  const openAmt = openDraft === null ? NaN : openDraft.trim() === "" ? 0 : Number(openDraft);
+  const saveOpening = () => {
+    if (!okOpening(openAmt)) return;
+    floatActions.set(outlet.id, day, Math.round(openAmt * 100) / 100, me?.name ?? "Owner");
+    setOpenDraft(null);
+    toast(openAmt > 0 ? L("Opening cash saved") : L("Opening cash removed"));
+  };
   const dayList = all.filter((e) => e.kind === "daily" && e.date === day);
   const monthList = all.filter((e) => e.kind === "monthly" && e.month === month);
 
@@ -140,17 +150,28 @@ export default function ExpensesPage() {
                   text={`${account.name || "Restropi"} · ${L("Daily report")} ${day} · ${L("Sales")} ${inr(acc.sales)} · ${L("Expenses")} ${inr(acc.spent)}`}
                   make={async () => {
                     const { dailyPdf } = await import("@/lib/report-pdf");
-                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day })]);
+                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day, opening })]);
                   }}
                 />
               </div>
+              <button onClick={() => setOpenDraft(opening ? String(opening) : "")} className="mb-3 flex w-full items-center gap-3 rounded-group bg-surface px-4 py-3 text-left ring-1 ring-line/60 hover:bg-sunken/40">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-jade/10 text-jade"><Wallet size={18} /></span>
+                <span className="flex-1">
+                  <span className="flex items-center gap-1 text-[12.5px] text-muted">{L("Opening cash")}<Hint align="left">{L("The change you put in the cash drawer when the day starts. It is not sales or an expense, so profit & loss does not change. It only helps to know how much cash should be in the drawer.")}</Hint></span>
+                  <span className="block text-[17px] font-semibold tnum">{opening ? inr(opening) : <span className="text-[14px] font-medium text-jade">{L("Add the morning's change")}</span>}</span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-[12.5px] text-muted">{L("Should be in drawer")}</span>
+                  <span className={clsx("block text-[20px] font-semibold tnum", acc.drawer < 0 ? "text-rose" : "text-jade-deep")}>{acc.drawer < 0 ? `− ${inr(-acc.drawer)}` : inr(acc.drawer)}</span>
+                </span>
+              </button>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 sm:grid-cols-3">
                 {stat(L("Sales collected"), acc.sales, L("Money received on this day's paid bills, with GST."))}
                 {stat(L("Daily expenses"), acc.spent, L("Everything added under Daily for this day."))}
                 {stat(L("Left after expenses"), acc.left, L("Sales collected minus daily expenses."), true)}
                 {stat(L("Cash collected"), acc.cashIn, L("The cash part of this day's bills."))}
                 {stat(L("Paid in cash"), acc.spentCash, L("Daily expenses paid in cash."))}
-                {stat(L("Cash from today in drawer"), acc.cashLeft, L("Cash collected minus expenses paid in cash. The opening cash in the drawer is not counted."), true)}
+                {stat(L("Cash from today in drawer"), acc.cashLeft, L("Cash collected minus expenses paid in cash, without the opening cash."), true)}
               </div>
             </section>
             <Group title={L("Daily expenses · {0}", niceDay(day))} flush action={<button onClick={() => open("daily")} className="text-[13px] font-semibold text-jade">+ {L("Add")}</button>}>
@@ -168,6 +189,19 @@ export default function ExpensesPage() {
         )}
       </Page>
 
+      <Sheet open={openDraft !== null} onClose={() => setOpenDraft(null)} title={L("Opening cash · {0}", niceDay(day))}>
+        {openDraft !== null && (
+          <div className="space-y-4">
+            <p className="text-[13.5px] text-muted">{L("How much change did you put in the drawer this morning?")}</p>
+            <Field label={L("Amount")}>
+              <input className={inputCls} inputMode="decimal" autoFocus placeholder="2000" value={openDraft} onChange={(e) => setOpenDraft(e.target.value.replace(/[^\d.]/g, ""))} onKeyDown={(e) => e.key === "Enter" && saveOpening()} />
+            </Field>
+            {!okOpening(openAmt) && <p className="text-[13px] font-medium text-rose">{L("Enter an amount up to ₹10,00,000.")}</p>}
+            <Button className="w-full" disabled={!okOpening(openAmt)} onClick={saveOpening}>{L("Save")}</Button>
+            {opening > 0 && <button onClick={() => { setOpenDraft("0"); floatActions.set(outlet.id, day, 0, me?.name ?? "Owner"); setOpenDraft(null); toast(L("Opening cash removed")); }} className="w-full text-center text-[14px] font-semibold text-rose">{L("Remove")}</button>}
+          </div>
+        )}
+      </Sheet>
       <Sheet
         open={!!draft}
         onClose={() => setDraft(null)}

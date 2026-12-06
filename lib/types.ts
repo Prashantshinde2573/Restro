@@ -464,6 +464,16 @@ export interface Plan {
 
 /* ---------------- expenses ---------------- */
 /** daily = small day-to-day spends (counted on their day); monthly = salary, rent… (counted for their month). */
+/** Opening cash: the change put in the cash drawer at the start of a day. Not sales, not an expense. */
+export interface CashFloat {
+  /** `${outletId}|${date}`: one per outlet a day */
+  id: string;
+  date: string; // YYYY-MM-DD, India time
+  amount: number; // rupees, 0 or more
+  outletId: string;
+  by: string;
+  at: string; // ISO
+}
 export type ExpenseKind = "daily" | "monthly";
 export type ExpenseMode = "cash" | "upi" | "card" | "bank";
 export interface Expense {
