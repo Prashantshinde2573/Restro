@@ -273,9 +273,10 @@ export function Hint({ children, label = "What is this?", align = "center", clas
       <span
         role="tooltip"
         className={clsx(
-          "pointer-events-none absolute top-full z-50 mt-1.5 w-max max-w-[240px] rounded-[10px] bg-ink px-2.5 py-1.5 text-left text-[12px] font-medium normal-case leading-snug tracking-normal text-canvas shadow-[0_10px_24px_-10px_rgb(0_0_0/.45)] transition-opacity duration-150",
+          "pointer-events-none absolute top-full z-50 mt-1.5 w-max max-w-[min(240px,calc(100vw-3rem))] rounded-[10px] bg-ink px-2.5 py-1.5 text-left text-[12px] font-medium normal-case leading-snug tracking-normal text-canvas shadow-[0_10px_24px_-10px_rgb(0_0_0/.45)] transition-opacity duration-150",
           align === "center" ? "left-1/2 -translate-x-1/2" : align === "left" ? "left-0" : "right-0",
-          open ? "opacity-100" : "opacity-0 group-hover/hint:opacity-100",
+          // closed: not drawn at all, so a hidden bubble never makes the page wider than the phone
+          open ? "block" : "hidden group-hover/hint:block",
         )}
       >
         {children}

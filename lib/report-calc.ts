@@ -49,6 +49,10 @@ export interface DailyReport {
   discounts: number;
   /** money by how it was paid */
   methods: Record<PayMethod, number>;
+  /** how many paid bills used each way (a split bill counts for each) */
+  methodBills: Record<PayMethod, number>;
+  /** every guest's khata due now (only when given) */
+  khataDue?: number;
   cash: number;
   online: number;
   expenses: { category: string; amount: number; mode: string; note?: string; by: string }[];
@@ -71,7 +75,7 @@ export interface DailyReport {
   channels: { name: string; bills: number }[];
 }
 
-export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number; khata?: KhataEntry[] }): DailyReport {
+export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number; khata?: KhataEntry[]; khataDue?: number }): DailyReport {
   const { orders, expenses, menu, categories, outletId, outletName, gst, day } = input;
   const [from, to] = istDayRange(day);
   const all = mineOrders(orders, outletId, from, to);
@@ -87,6 +91,11 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
   const exp = expenses.filter((e) => e.kind === "daily" && e.outletId === outletId && e.date === day);
   const spent = money(exp.reduce((s, e) => s + e.amount, 0));
   const spentCash = money(exp.filter((e) => e.mode === "cash").reduce((s, e) => s + e.amount, 0));
+  const methodBills: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0, khata: 0 };
+  for (const o of bills) {
+    const used = new Set<PayMethod>(o.payments?.length ? o.payments.map((p) => p.method) : [o.payment && o.payment !== "split" ? o.payment : "cash"]);
+    used.forEach((m) => (methodBills[m] += 1));
+  }
   const kin = { cash: 0, upi: 0, card: 0, total: 0 };
   for (const e of input.khata ?? []) {
     if (e.kind !== "payment" || e.outletId !== outletId || e.date !== day || !(e.amount > 0)) continue;
@@ -120,6 +129,8 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
     avgBill: bills.length ? Math.round(sales / bills.length) : 0,
     discounts: money(bills.reduce((s, o) => s + (o.discounts ?? []).reduce((a, d) => a + (d.amount > 0 ? d.amount : 0), 0), 0)),
     methods,
+    methodBills,
+    ...(input.khataDue !== undefined ? { khataDue: money(input.khataDue) } : {}),
     cash: methods.cash,
     online: money(methods.upi + methods.card),
     expenses: exp.map((e) => ({ category: e.category, amount: e.amount, mode: e.mode, note: e.note, by: e.by })),

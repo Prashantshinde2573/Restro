@@ -15,6 +15,9 @@ const INK = rgb(0.086, 0.125, 0.11);
 const MUTED = rgb(0.38, 0.42, 0.4);
 const LINE = rgb(0.86, 0.86, 0.82);
 const ROSE = rgb(0.71, 0.26, 0.23);
+const JADE_DEEP = rgb(0.035, 0.33, 0.26);
+const SOFT = rgb(0.886, 0.945, 0.92);
+const BAND = rgb(0.955, 0.958, 0.945);
 
 export const rs = (n: number) => {
   const neg = n < 0;
@@ -120,7 +123,7 @@ class Writer {
     this.y -= size + 11;
   }
   /** a table: the last column is a money column (right aligned); other cells wrap */
-  table(cols: { label: string; x: number }[], rows: string[][]) {
+  table(cols: { label: string; x: number }[], rows: string[][], total?: string[]) {
     const last = cols.length - 1;
     const size = 9.5;
     const lh = 12;
@@ -128,18 +131,45 @@ class Writer {
     const moneyW = Math.max(this.bold.widthOfTextAtSize(safe(cols[last].label), 9), ...rows.map((r) => this.font.widthOfTextAtSize(safe(r[last] ?? ""), size)));
     const limit = (i: number) => (i + 1 < last ? cols[i + 1].x : W - M - moneyW) - 8;
     this.need(30);
-    cols.forEach((c, i) => (i === last ? this.right(c.label, W - M, 9, { bold: true, color: MUTED }) : this.text(c.label, c.x, 9, { bold: true, color: MUTED, right: limit(i) })));
-    this.rule(5);
-    this.y -= 17;
+    this.page.drawRectangle({ x: M, y: this.y - 5, width: W - M * 2, height: 17, color: BAND });
+    cols.forEach((c, i) => (i === last ? this.right(c.label.toUpperCase(), W - M - 4, 8, { bold: true, color: MUTED }) : this.text(c.label.toUpperCase(), c.x + (i === 0 ? 4 : 0), 8, { bold: true, color: MUTED, right: limit(i) })));
+    this.y -= 19;
     for (const r of rows) {
       const cells = r.slice(0, last).map((v, i) => this.wrap(v, limit(i) - cols[i].x, size, this.font));
       const n = Math.max(1, ...cells.map((c) => c.length));
       this.need(n * lh + 4);
-      this.right(r[last] ?? "", W - M, size);
-      cells.forEach((c, i) => c.forEach((l, k) => this.page.drawText(l, { x: cols[i].x, y: this.y - k * lh, size, font: this.font, color: INK })));
-      this.y -= n * lh + 5;
+      this.right(r[last] ?? "", W - M - 4, size);
+      cells.forEach((c, i) => c.forEach((l, k) => this.page.drawText(l, { x: cols[i].x + (i === 0 ? 4 : 0), y: this.y - k * lh, size, font: this.font, color: INK })));
+      this.rule(5 + (n - 1) * lh);
+      this.y -= n * lh + 6;
     }
-    this.y -= 4;
+    if (total) {
+      this.need(20);
+      this.page.drawRectangle({ x: M, y: this.y - 6, width: W - M * 2, height: 18, color: BAND });
+      this.right(total[last] ?? "", W - M - 4, size, { bold: true });
+      total.slice(0, last).forEach((v, i) => v && this.text(v, cols[i].x + (i === 0 ? 4 : 0), size, { bold: true, right: limit(i) }));
+      this.y -= 20;
+    }
+    this.y -= 6;
+  }
+  /** headline numbers in soft boxes, side by side */
+  tiles(items: { label: string; value: string; sub?: string; bad?: boolean }[]) {
+    const gap = 8;
+    const w = (W - M * 2 - gap * (items.length - 1)) / items.length;
+    const h = 58;
+    this.need(h + 12);
+    items.forEach((t, i) => {
+      const x = M + i * (w + gap);
+      this.page.drawRectangle({ x, y: this.y - h + 12, width: w, height: h, color: SOFT });
+      const lab = this.wrap(t.label, w - 16, 8.5, this.font)[0];
+      this.page.drawText(lab, { x: x + 8, y: this.y - 2, size: 8.5, font: this.font, color: JADE_DEEP });
+      let size = 15;
+      const val = safe(t.value);
+      while (size > 9 && this.bold.widthOfTextAtSize(val, size) > w - 16) size -= 0.5;
+      this.page.drawText(val, { x: x + 8, y: this.y - 22, size, font: this.bold, color: t.bad ? ROSE : JADE_DEEP });
+      if (t.sub) this.page.drawText(this.wrap(t.sub, w - 16, 8, this.font)[0], { x: x + 8, y: this.y - 36, size: 8, font: this.font, color: MUTED });
+    });
+    this.y -= h + 8;
   }
   note(t: string) {
     const lines = this.wrap(t, W - M * 2, 8.5, this.font);
@@ -159,42 +189,52 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     if (i > 0) w.newPage();
     w.head("Daily report", `${niceDay(r.day)}${reports.length > 1 || r.outletName ? ` - ${r.outletName}` : ""}`, restaurant);
 
+    w.tiles([
+      { label: "Sales", value: rs(r.sales), sub: `${r.bills} paid bills` },
+      { label: "Cash", value: rs(r.cash), sub: "in the drawer" },
+      { label: "Online", value: rs(r.online), sub: "UPI + card" },
+      r.khataGiven || r.khataIn.total || r.khataDue !== undefined
+        ? { label: "Khata", value: rs(r.khataGiven), sub: "to be paid later" }
+        : { label: "Average bill", value: rs(r.avgBill), sub: "sales / paid bills" },
+    ]);
+
     w.section("Sales");
     w.row("Paid bills", String(r.bills));
-    w.row("Sales (with GST)", rs(r.sales), { bold: true });
-    w.row("GST in sales", rs(r.gst));
-    w.row("Sales without GST", rs(r.netSales));
     w.row("Average bill", rs(r.avgBill));
-    w.row("Discounts given", rs(r.discounts));
+    w.row("Sales without GST", rs(r.netSales));
+    w.row("GST in sales", rs(r.gst));
+    w.row("Discounts given", r.discounts ? `- ${rs(r.discounts)}` : rs(0));
     if (r.cancelled) w.row("Cancelled orders", String(r.cancelled));
+    w.row("Total sales (with GST)", rs(r.sales), { bold: true });
 
     w.section("Money received");
-    w.row("Cash", rs(r.methods.cash));
-    w.row("UPI", rs(r.methods.upi));
-    w.row("Card", rs(r.methods.card));
-    w.row("Online total (UPI + card)", rs(r.online), { bold: true });
-    if (r.khataGiven) w.row("On khata (to be paid later)", rs(r.khataGiven));
+    const way: [string, keyof typeof r.methods][] = [["Cash", "cash"], ["UPI", "upi"], ["Card", "card"], ...(r.khataGiven ? ([["Khata", "khata"]] as [string, keyof typeof r.methods][]) : [])];
+    w.table(
+      [{ label: "Method", x: M }, { label: "Bills", x: M + 300 }, { label: "Amount", x: W - M }],
+      way.map(([l, k]) => [l, String(r.methodBills[k]), rs(r.methods[k])]),
+      ["Total", String(r.bills), rs(r.methods.cash + r.methods.upi + r.methods.card + r.methods.khata)],
+    );
 
-    if (r.khataGiven || r.khataIn.total) {
+    if (r.khataGiven || r.khataIn.total || r.khataDue) {
       w.section("Khata");
-      w.row("Bills put on khata today", rs(r.khataGiven));
-      w.row("Paid into khatas today", rs(r.khataIn.total), { bold: true });
-      if (r.khataIn.total) w.note(`Cash ${rs(r.khataIn.cash)} - UPI ${rs(r.khataIn.upi)} - Card ${rs(r.khataIn.card)}. Khata cash is in the drawer below.`);
+      w.row("Put on khata today", rs(r.khataGiven));
+      w.row("Paid into khata today", rs(r.khataIn.total));
+      if (r.khataIn.total) w.note(`Cash ${rs(r.khataIn.cash)}, UPI ${rs(r.khataIn.upi)}, card ${rs(r.khataIn.card)}. Khata cash is in the drawer below.`);
+      if (r.khataDue !== undefined) w.row("Total due (all guests, now)", rs(r.khataDue), { bold: true, color: r.khataDue > 0 ? ROSE : JADE });
     }
 
     w.section("Expenses of the day");
-    if (r.expenses.length) w.table([{ label: "What for", x: M }, { label: "Paid by", x: M + 120 }, { label: "Note", x: M + 170 }, { label: "Added by", x: M + 320 }, { label: "Amount", x: W - M }], r.expenses.map((e) => [e.category, MODE[e.mode] ?? e.mode, e.note ?? "", e.by, rs(e.amount)]));
+    if (r.expenses.length) w.table([{ label: "What for", x: M }, { label: "Paid by", x: M + 120 }, { label: "Note", x: M + 170 }, { label: "Added by", x: M + 320 }, { label: "Amount", x: W - M }], r.expenses.map((e) => [e.category, MODE[e.mode] ?? e.mode, e.note ?? "", e.by, rs(e.amount)]), ["Total", "", "", "", rs(r.spent)]);
     else w.note("No expenses added for this day.");
-    w.row("Daily expenses", rs(r.spent), { bold: true });
 
     w.section("Day's account");
-    w.row("Sales collected", rs(r.sales));
+    w.row("Total sales (with GST)", rs(r.sales));
     w.row("Daily expenses", `- ${rs(r.spent)}`);
     w.row("Left after expenses", rs(r.left), { bold: true, color: r.left < 0 ? ROSE : JADE, size: 12 });
 
     w.section("Cash drawer");
-    w.row("Opening cash (morning change)", r.opening ? rs(r.opening) : "Not added");
-    w.row("Cash collected", `+ ${rs(r.cash)}`);
+    w.row("Opening cash (morning)", r.opening ? rs(r.opening) : "Not added");
+    w.row("Cash from bills", `+ ${rs(r.cash)}`);
     if (r.khataIn.cash) w.row("Khata paid in cash", `+ ${rs(r.khataIn.cash)}`);
     w.row("Expenses paid in cash", `- ${rs(r.spentCash)}`);
     w.row("Should be in the drawer", rs(r.drawer), { bold: true, color: r.drawer < 0 ? ROSE : JADE, size: 12 });
@@ -222,6 +262,11 @@ export async function monthlyPdf(restaurant: string, reports: MonthlyReport[]): 
   reports.forEach((r, i) => {
     if (i > 0) w.newPage();
     w.head("Profit & loss", `${niceMonth(r.month)}${r.outletName ? ` - ${r.outletName}` : ""}`, restaurant);
+    w.tiles([
+      { label: "Sales without GST", value: rs(r.netSales), sub: `${r.bills} paid bills` },
+      { label: "All expenses", value: rs(r.expenses), sub: "daily + monthly" },
+      { label: r.profit < 0 ? "Loss" : "Profit", value: rs(Math.abs(r.profit)), sub: r.margin !== null ? `${r.margin}% margin` : undefined, bad: r.profit < 0 },
+    ]);
     w.section("Summary");
     w.row("Paid bills", String(r.bills));
     w.row("Sales (with GST)", rs(r.sales));
@@ -236,7 +281,7 @@ export async function monthlyPdf(restaurant: string, reports: MonthlyReport[]): 
     w.row("Online (UPI + card)", rs(r.online));
     if (r.byCategory.length) {
       w.section("Expenses by category");
-      w.table([{ label: "Category", x: M }, { label: "Amount", x: W - M }], r.byCategory.map((c) => [c.category, rs(c.amount)]));
+      w.table([{ label: "Category", x: M }, { label: "Amount", x: W - M }], r.byCategory.map((c) => [c.category, rs(c.amount)]), ["Total", rs(r.expenses)]);
     }
     w.section("Every expense");
     if (r.list.length) w.table([{ label: "Date", x: M }, { label: "Type", x: M + 62 }, { label: "What for", x: M + 112 }, { label: "Paid by", x: M + 262 }, { label: "Added by", x: M + 307 }, { label: "Amount", x: W - M }], r.list.map((e) => [e.day, e.kind === "daily" ? "Daily" : "Monthly", e.category + (e.note ? ` (${e.note})` : ""), MODE[e.mode] ?? e.mode, e.by, rs(e.amount)]));

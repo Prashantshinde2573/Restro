@@ -4,6 +4,7 @@ import { admin } from "./supabase-admin";
 import { FROM_SUPPORT, log, mask } from "./env";
 import { sendEmail } from "./resend";
 import { dailyReportEmail, monthlyReportEmail } from "./report-email";
+import { balances } from "@/lib/khata-math";
 import { dailyReport, istDayRange, istMonthRange, istParts, monthlyReport } from "@/lib/report-calc";
 import { dailyPdf, monthlyPdf } from "@/lib/report-pdf";
 import type { CashFloat, Category, Expense, KhataEntry, MenuItem, Order, Outlet } from "@/lib/types";
@@ -70,8 +71,14 @@ export async function sendDaily(rid: string, day: string, to: string) {
   const d = await load(rid, from, end, [day.slice(0, 7)]);
   const floats = await paged<CashFloat>((a, b) => admin().from("cash_floats").select("id, data").eq("rid", rid).eq("data->>date", day).order("id").range(a, b));
   const openingOf = (outletId: string) => floats.find((f) => f.outletId === outletId)?.amount ?? 0;
-  const khata = await paged<KhataEntry>((a, b) => admin().from("khata_entries").select("id, data").eq("rid", rid).eq("data->>date", day).order("id").range(a, b));
-  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id), khata }));
+  const khataAll = await paged<KhataEntry>((a, b) => admin().from("khata_entries").select("id, data").eq("rid", rid).order("id").range(a, b));
+  const khata = khataAll.filter((e) => e.date === day);
+  const dueOf = (outletId: string) => {
+    const mine = khataAll.filter((e) => e.outletId === outletId);
+    if (!mine.length) return undefined;
+    return [...balances(mine).values()].reduce((s, b) => s + Math.max(0, b.due), 0);
+  };
+  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id), khata, khataDue: dueOf(o.id) }));
   const pdf = await dailyPdf(d.name, reports);
   const mail = dailyReportEmail(d.name, day, reports);
   return sendEmail({ from: FROM_SUPPORT, to, ...mail, tag: "daily_report", attachments: [{ filename: `Restropi-daily-${day}.pdf`, content: b64(pdf) }] });
