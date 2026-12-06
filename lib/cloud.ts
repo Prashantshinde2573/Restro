@@ -1395,4 +1395,5 @@ export interface ReportSettingsRow { email: string; dailyOn: boolean; dailyTime:
 /** Owner: reports by email (daily at a chosen time, last month's profit & loss on the 1st). */
 export const getReportSettings = () => postersCall<ReportSettingsRow>("/api/reports");
 export const saveReportSettings = (settings: ReportSettingsRow) => postersCall<{ ok: true }>("/api/reports", { settings: { ...settings } });
-export const sendReportNow = (send: "daily" | "monthly") => postersCall<{ ok: true }>("/api/reports", { send });
+/** Saves the settings and sends the report in one go; the email arrives a few seconds later. */
+export const sendReportNow = (send: "daily" | "monthly", settings: ReportSettingsRow) => postersCall<{ ok: true }>("/api/reports", { send, settings: { ...settings } });
