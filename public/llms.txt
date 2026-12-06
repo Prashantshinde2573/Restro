@@ -1,6 +1,6 @@
 # Restropi
 
-> Restropi is a restaurant and café management app for India. One app for billing with UPI QR and GST, kitchen orders (KOT) on a phone or tablet, tables, QR ordering and payment from the table, stock and dish costing, staff, guests and daily reports. It runs on the phone, tablet or laptop a restaurant already has, in English, Marathi and Hindi.
+> Restropi is a restaurant and café management app for India. One app for billing with UPI QR and GST, kitchen orders (KOT) on a phone or tablet, tables, QR ordering and payment from the table, stock and dish costing, staff, guests, cash and expenses with monthly profit & loss, and daily reports by email (PDF) and WhatsApp. It runs on the phone, tablet or laptop a restaurant already has, in English, Marathi and Hindi.
 
 ## Pages
 
