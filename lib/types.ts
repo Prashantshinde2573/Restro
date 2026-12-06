@@ -66,6 +66,10 @@ export interface Account {
   /** turned on by the super admin: this client may connect their own payment gateway / WhatsApp API */
   allowGateway?: boolean;
   allowWaApi?: boolean;
+  /** features turned on on top of the plan (bought as add-ons, or given by the super admin) */
+  addons?: string[];
+  /** on a free trial until then */
+  trialUntil?: string;
 }
 
 // What the guest page needs: the brand name + the current outlet's settings.
@@ -196,11 +200,46 @@ export type OrderType = "dine-in" | "takeaway" | "delivery";
 export type OrderChannel = "pos" | "qr" | "whatsapp" | "swiggy" | "zomato" | "voice";
 // new = received (waiting for staff to accept) → accepted → preparing → ready → served → paid
 export type OrderStatus = "new" | "accepted" | "preparing" | "ready" | "served" | "paid" | "cancelled";
-export type PayMethod = "upi" | "cash" | "card";
+/** "khata": put on a regular guest's account (credit), paid later. Not money in the drawer or the bank. */
+export type PayMethod = "upi" | "cash" | "card" | "khata";
 
 export interface Payment {
   method: PayMethod;
   amount: number;
+  /** method "khata": whose account */
+  khataId?: string;
+  khataName?: string;
+}
+
+/** Khata: a regular guest who pays later (weekly, monthly, a little at a time). One per outlet. */
+export interface KhataAccount {
+  id: string;
+  name: string;
+  /** 10-digit mobile, for WhatsApp */
+  phone: string;
+  note?: string;
+  outletId: string;
+  by: string;
+  createdAt: string; // ISO
+  /** stopped: kept with its history, not offered at billing */
+  closed?: boolean;
+}
+/** A line in a khata: a bill put on it, or money paid into it. */
+export interface KhataEntry {
+  /** bill: `b-<orderId>` (one per order); payment: random */
+  id: string;
+  accountId: string;
+  kind: "bill" | "payment";
+  amount: number; // rupees, more than 0
+  date: string; // YYYY-MM-DD, India time
+  at: string; // ISO
+  /** payment: how it was paid */
+  mode?: "cash" | "upi" | "card";
+  orderId?: string;
+  orderNo?: number;
+  note?: string;
+  by: string;
+  outletId: string;
 }
 
 /** One discount on a bill, with its reason, so the guest, the owner, the bill and reports all say why. */
@@ -231,7 +270,7 @@ export interface ActivityEntry {
   id: string;
   at: string; // ISO
   by: string;
-  kind: "order" | "payment" | "table" | "menu" | "stock" | "settings" | "team" | "coupon" | "guest" | "expense";
+  kind: "order" | "payment" | "table" | "menu" | "stock" | "settings" | "team" | "coupon" | "guest" | "expense" | "khata";
   text: string;
   outletId?: string;
   source?: "team" | "guest";
@@ -293,7 +332,7 @@ export interface Order {
   staff: string;
   /** the member who took the order (their name can change; this doesn't) */
   staffId?: string;
-  payment?: "upi" | "cash" | "card" | "split";
+  payment?: "upi" | "cash" | "card" | "khata" | "split";
   payments?: Payment[]; // how the bill was actually settled (can be mixed)
   paymentLog?: PaymentLogEntry[]; // every later change, for the owner
   payPreference?: PayMethod | "online"; // what the guest chose when asking for the bill ("online": paying on the restaurant's gateway)

@@ -8,6 +8,8 @@
 // amount renews the plan (svc_apply_plan_order, once per order).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { CYCLES, cyclePrice, plans, PLAN_GST_RATE, type Cycle } from "@/lib/plans";
+import { addonsBeyond, addonsCycleTotal, buyable, cleanPrices, monthsLeft, type AddonPrices } from "@/lib/addons";
+import { FEATURES, type Feature, type PlanId } from "@/lib/access";
 import { emailReady, log } from "./env";
 import { noteEmailProblem, sendPlanUpdate } from "./plans";
 import { admin } from "./supabase-admin";
@@ -35,15 +37,44 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
   return data;
 }
 
-export type PlanQuote = { plan: string; months: number; list: number; coupon: string | null; off: number; gst: number; amount: number };
+export type PlanQuote = {
+  plan: string;
+  months: number;
+  /** plan + paid add-ons, before the coupon */
+  list: number;
+  coupon: string | null;
+  off: number;
+  gst: number;
+  amount: number;
+  kind: "plan" | "addon";
+  /** plan: the add-ons kept after paying (paid + ones the super admin gave free); addon: the one bought */
+  addons: string[];
+  /** the add-ons' part of `list` */
+  addonsPrice: number;
+};
+
+/** The super admin's add-on prices. */
+export async function addonPrices(): Promise<AddonPrices> {
+  const { data } = await admin().from("platform_settings").select("addon_prices").eq("id", 1).maybeSingle();
+  return cleanPrices(data?.addon_prices);
+}
 
 /** The price of a plan for a cycle with an optional coupon, worked out on the server. */
-export async function quote(planId: string, cycle: string, code?: string | null): Promise<PlanQuote> {
+/**
+ * `wanted`: the add-ons the owner keeps or adds. A priced add-on is charged with the plan (same cycle);
+ * an add-on without a price is kept only if the restaurant already has it (given by the super admin).
+ */
+export async function quote(planId: string, cycle: string, code?: string | null, wanted: readonly string[] = [], current: readonly string[] = []): Promise<PlanQuote> {
   const p = plans.find((x) => x.id === planId);
   const c = CYCLES.find((x) => x.id === cycle);
   if (!p || !c) throw new Error("Choose a plan and how long");
-  const list = cyclePrice(p, c.id as Cycle);
-  if (!p.monthly || list == null) throw new Error("This plan is priced by the Restropi team. Please send a request.");
+  const planList = cyclePrice(p, c.id as Cycle);
+  if (!p.monthly || planList == null) throw new Error("This plan is priced by the Restropi team. Please send a request.");
+  const prices = await addonPrices();
+  const keep = addonsBeyond(p.id as PlanId, wanted).filter((f) => (prices[f] ?? 0) > 0 || current.includes(f));
+  const paidAddons = keep.filter((f) => (prices[f] ?? 0) > 0);
+  const addonsPrice = addonsCycleTotal(prices, paidAddons, c.id as Cycle);
+  const list = planList + addonsPrice;
   let off = 0;
   let coupon: string | null = null;
   const want = String(code ?? "").trim().toUpperCase();
@@ -58,8 +89,23 @@ export async function quote(planId: string, cycle: string, code?: string | null)
     coupon = k.code;
   }
   const gst = Math.round((list - off) * PLAN_GST_RATE);
-  return { plan: p.id, months: c.months, list, coupon, off, gst, amount: list - off + gst };
+  return { plan: p.id, months: c.months, list, coupon, off, gst, amount: list - off + gst, kind: "plan", addons: keep, addonsPrice };
 }
+
+/** One add-on for the rest of a running paid plan: its monthly price × months left (part of a month = a month). */
+export async function quoteAddon(r: { plan: string; renews_at: string; trial_until: string | null; addons: string[] | null }, feature: string): Promise<PlanQuote> {
+  const prices = await addonPrices();
+  const plan = r.plan as PlanId;
+  if (!(buyable(plan, prices) as string[]).includes(feature)) throw new Error("This add-on isn't available. Please contact the Restropi team.");
+  if ((r.addons ?? []).includes(feature)) throw new Error("You already have this add-on.");
+  if (r.trial_until && new Date(r.trial_until).getTime() > Date.now()) throw new Error("You're on a free trial. Pick a plan first; you can add this with it.");
+  const months = monthsLeft(r.renews_at);
+  if (!months) throw new Error("Your plan has ended. Renew it first; you can add this with it.");
+  const list = (prices[feature as Feature] ?? 0) * months;
+  const gst = Math.round(list * PLAN_GST_RATE);
+  return { plan, months, list, coupon: null, off: 0, gst, amount: list + gst, kind: "addon", addons: [feature], addonsPrice: list };
+}
+export const featureName = (f: string) => (f in FEATURES ? FEATURES[f as Feature].label : f);
 
 /** A Razorpay order for this plan payment (amount in rupees). */
 export async function createOrder(planOrderId: string, amount: number, notes: Record<string, string>) {

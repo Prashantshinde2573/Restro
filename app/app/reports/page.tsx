@@ -219,7 +219,7 @@ export default function ReportsPage() {
     ...(disc.total ? [`🏷️ Discounts given: ${inr(disc.total)}${disc.coupon ? ` (coupons ${inr(disc.coupon)})` : ""}`] : []),
     "",
     "*How guests paid*",
-    `UPI ${inr(methods.upi)} · Cash ${inr(methods.cash)} · Card ${inr(methods.card)}`,
+    `UPI ${inr(methods.upi)} · Cash ${inr(methods.cash)} · Card ${inr(methods.card)}${methods.khata ? ` · Khata ${inr(methods.khata)}` : ""}`,
     ...(top.length ? ["", "*Top dishes*", ...top.slice(0, 5).map((d, i) => `${i + 1}. ${d.name} — ${d.qty} sold · ${inr(d.sales)}`)] : []),
     "",
     "_Report from Restropi_",
@@ -346,6 +346,7 @@ export default function ReportsPage() {
                 { label: "UPI", value: methods.upi, color: "rgb(var(--jade))" },
                 { label: "Cash", value: methods.cash, color: "rgb(var(--saffron))" },
                 { label: "Card", value: methods.card, color: "rgb(var(--sky))" },
+                ...(methods.khata ? [{ label: "Khata", value: methods.khata, color: "rgb(var(--rose))" }] : []),
               ]}
             />
           </Group>

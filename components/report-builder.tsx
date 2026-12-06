@@ -116,7 +116,7 @@ export function ReportBuilder({
       const sp = l.map(taxSplit);
       return { d0, bills: l.length, taxable: r2(sp.reduce((s, x) => s + x.taxable, 0)), cgst: r2(sp.reduce((s, x) => s + x.cgst, 0)), sgst: r2(sp.reduce((s, x) => s + x.sgst, 0)), total: r2(sp.reduce((s, x) => s + x.total, 0)) };
     });
-    const methods: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0 };
+    const methods: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0, khata: 0 };
     paidList.forEach((o) => (o.payments ?? []).forEach((p) => (methods[p.method] += p.amount)));
     const catOf = new Map(menu.map((m) => [m.id, m.categoryId]));
     const catName = (id?: string) => cats.find((c) => c.id === id)?.name || "Other";
@@ -167,7 +167,7 @@ export function ReportBuilder({
         rows.length ? rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i >= numFrom ? "n" : ""}">${typeof c === "string" ? c : esc(c)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${head.length}" class="none">Nothing in this period.</td></tr>`
       }</tbody>${foot ? `<tfoot><tr>${foot.map((c, i) => `<td class="${i >= numFrom ? "n" : ""}">${typeof c === "string" ? c : esc(c)}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
     const sec = (title: string, body: string) => `<section><h2>${esc(title)}</h2>${body}</section>`;
-    const mt = data.methods.upi + data.methods.cash + data.methods.card;
+    const mt = data.methods.upi + data.methods.cash + data.methods.card + data.methods.khata;
     const bar = (v: number, max: number) => `<span class="bar"><i style="width:${max ? Math.max(2, (v / max) * 100) : 0}%"></i></span>`;
     const maxDay = Math.max(0, ...data.dayRows.map((d) => d.total));
     const parts: string[] = [];
@@ -197,7 +197,7 @@ export function ReportBuilder({
           "How guests paid",
           table(
             ["Method", "Amount", "Share"],
-            (["upi", "cash", "card"] as const).map((m) => [methodLabel[m], money(data.methods[m]), `${mt ? Math.round((data.methods[m] / mt) * 100) : 0}%`]),
+            (["upi", "cash", "card", "khata"] as const).filter((m) => m !== "khata" || data.methods.khata > 0).map((m) => [methodLabel[m], money(data.methods[m]), `${mt ? Math.round((data.methods[m] / mt) * 100) : 0}%`]),
             ["<b>Total</b>", `<b>${money(mt)}</b>`, ""],
           ),
         ),
@@ -297,7 +297,7 @@ export function ReportBuilder({
     const add = (title: string, head: string[], body: XCell[][]) => rows.push([title], head, ...body, []);
     if (has("summary")) add("Summary", ["", "Value"], [["Sales with GST (Rs)", data.sales], ["Paid bills", data.paidList.length], ["Average bill (Rs)", data.avg], ["GST collected (Rs)", data.gst]]);
     if (has("days")) add("Sales by day", ["Date", "Day", "Bills", "Taxable (Rs)", `CGST ${halfGstLabel()} (Rs)`, `SGST ${halfGstLabel()} (Rs)`, "Total (Rs)"], [...data.dayRows.map((d) => [asDate(d.d0), dayName(d.d0), d.bills, d.taxable, d.cgst, d.sgst, d.total]), ["Total", "", data.paidList.length, data.taxable, data.cgst, data.sgst, data.sales]]);
-    if (has("methods")) add("How guests paid", ["Method", "Amount (Rs)"], (["upi", "cash", "card"] as const).map((m) => [methodLabel[m], data.methods[m]]));
+    if (has("methods")) add("How guests paid", ["Method", "Amount (Rs)"], (["upi", "cash", "card", "khata"] as const).filter((m) => m !== "khata" || data.methods.khata > 0).map((m) => [methodLabel[m], data.methods[m]]));
     if (has("gst")) add("GST summary", ["", "Amount (Rs)"], [["Taxable value", data.taxable], [`CGST ${halfGstLabel()}`, data.cgst], [`SGST ${halfGstLabel()}`, data.sgst], ["Total GST", data.gst], ["Total with GST", data.sales]]);
     if (has("items")) add("Item-wise sales", ["Dish", "Category", "Qty", "Sales before GST (Rs)"], data.items.map((d) => [d.name, d.cat, d.qty, d.sales]));
     if (has("categories")) add("Sales by category", ["Category", "Qty", "Sales before GST (Rs)"], data.categories.map((c) => [c.name, c.qty, c.sales]));

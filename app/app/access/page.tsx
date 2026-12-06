@@ -108,7 +108,7 @@ export default function AccessPage() {
     if (!allowedPerms.includes(p)) return { disabled: true, note: "You don't have this" };
     const f = PERM_GROUPS.flatMap((g) => g.perms).find((x) => x.key === p)?.feature;
     if (f && draftTypes.length) {
-      const states = draftKinds.map((k) => featureState(f, account.plan, k));
+      const states = draftKinds.map((k) => featureState(f, account.plan, k, account.addons));
       if (states.every((s) => s === "type")) return { disabled: true, note: "Outlets with tables only" };
       if (states.every((s) => s !== "ok")) return { disabled: true, note: `${PLAN_NAME[FEATURES[f].plan]} plan` };
     }

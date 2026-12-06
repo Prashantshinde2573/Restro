@@ -18,6 +18,7 @@ const dict = {
   printers: { en: "Printers", mr: "प्रिंटर", hi: "प्रिंटर" },
   inventory: { en: "Stock", mr: "स्टॉक", hi: "स्टॉक" },
   expenses: { en: "Cash & expenses", mr: "गल्ला आणि खर्च", hi: "गल्ला और खर्च" },
+  khata: { en: "Khata", mr: "खाते", hi: "खाता" },
   customers: { en: "Guests", mr: "ग्राहक", hi: "ग्राहक" },
   staff: { en: "Staff sales", mr: "स्टाफ विक्री", hi: "स्टाफ बिक्री" },
   access: { en: "Members & access", mr: "सदस्य आणि परवानग्या", hi: "सदस्य और एक्सेस" },

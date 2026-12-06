@@ -12,6 +12,7 @@
 //   owner  → email + password (Supabase Auth)
 //   staff  → 4-digit PIN, checked by the `staff-login` edge function
 //   guest  → anonymous sign-in, no screen
+import { cleanPrices, type AddonPrices } from "./addons";
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { cloudConfigured, createStore, remoteBindings, setFresh, setReady, setRemoteWriter, type RemoteBinding } from "./store";
 import { diffFields, flushAll, initQueue, send, setQueueScope, waitingIds } from "./sync-queue";
@@ -70,6 +71,8 @@ const TABLE: Record<string, string> = {
   payEntries: "pay_entries",
   expenses: "expenses",
   cashFloats: "cash_floats",
+  khataAccounts: "khata_accounts",
+  khataEntries: "khata_entries",
 };
 
 /* ---------------- who is signed in on this device ---------------- */
@@ -531,8 +534,8 @@ function disconnect() {
 type Row = { id: string; data: Record<string, unknown>; number?: number };
 const fromRow = (key: string, r: Row) => (key === "orders" ? { ...r.data, id: r.id, number: r.number ?? r.data.number ?? 0 } : { ...r.data, id: r.id });
 
-type AccountRow = { name: string; owner: string; plan: string; renews_at: string; status: string; logo?: string | null; grace_until?: string | null; allow_gateway?: boolean; allow_wa_api?: boolean };
-const fromAccount = (r: AccountRow) => ({ name: r.name, owner: r.owner, plan: r.plan, renewsAt: r.renews_at, status: r.status, logo: r.logo ?? "", graceUntil: r.grace_until ?? undefined, allowGateway: !!r.allow_gateway, allowWaApi: !!r.allow_wa_api });
+type AccountRow = { name: string; owner: string; plan: string; renews_at: string; status: string; logo?: string | null; grace_until?: string | null; allow_gateway?: boolean; allow_wa_api?: boolean; addons?: string[] | null; trial_until?: string | null };
+const fromAccount = (r: AccountRow) => ({ name: r.name, owner: r.owner, plan: r.plan, renewsAt: r.renews_at, status: r.status, logo: r.logo ?? "", graceUntil: r.grace_until ?? undefined, allowGateway: !!r.allow_gateway, allowWaApi: !!r.allow_wa_api, addons: r.addons ?? [], trialUntil: r.trial_until ?? undefined });
 
 export function connect(rid: string, role: Role, uid: string) {
   if (connected && connected.rid === rid && connected.role === role && connected.uid === uid) return;
@@ -572,7 +575,7 @@ export function connect(rid: string, role: Role, uid: string) {
       const loadAccount = (tries: number) =>
         void client
           .from("restaurants")
-          .select("name, owner, plan, renews_at, status, logo, grace_until, allow_gateway, allow_wa_api")
+          .select("name, owner, plan, renews_at, status, logo, grace_until, allow_gateway, allow_wa_api, addons, trial_until")
           .eq("id", rid)
           .maybeSingle()
           .then(({ data, error }) => {
@@ -631,11 +634,26 @@ export function connect(rid: string, role: Role, uid: string) {
       if (b.key === "expenses") q = q.order("updated_at", { ascending: false }).limit(1000);
       // opening cash: the last ~3 months are plenty for the day's account
       if (b.key === "cashFloats") q = q.order("updated_at", { ascending: false }).limit(400);
+      // khata lines: all of them (balances need every line), read in pages below
+      if (b.key === "khataEntries") q = q.order("id");
       return q;
+    };
+    // most lists come in one read; khata lines are read in pages of 1,000 so no balance misses a line
+    const fetchRows = async (): Promise<{ data: unknown; error: { message: string; code?: string } | null }> => {
+      if (b.key !== "khataEntries") return query();
+      const all: unknown[] = [];
+      for (let i = 0; i < 100; i++) {
+        const r = await query().range(i * 1000, i * 1000 + 999);
+        if (r.error) return r;
+        const page = (r.data as unknown[]) ?? [];
+        all.push(...page);
+        if (page.length < 1000) break;
+      }
+      return { data: all, error: null };
     };
     const load = (tries: number): void => {
       touched.clear(); // only changes that arrive while this load is on its way beat it
-      void query().then(({ data, error }) => {
+      void fetchRows().then(({ data, error }) => {
       if (connected?.rid !== rid) return;
       // a network hiccup (not a "not allowed"): try again before giving up
       if (error && tries > 0 && /fetch|network|timeout|Failed|503|502|504/i.test(`${error.message} ${error.code ?? ""}`)) {
@@ -1005,6 +1023,7 @@ export interface AdminRestaurant {
   /** super admin switches: may this client connect their own payment gateway / WhatsApp API? */
   allowGateway: boolean;
   allowWaApi: boolean;
+  addons?: string[];
   /** connected and on right now */
   gatewayOn: boolean;
   waOn: boolean;
@@ -1016,7 +1035,7 @@ export async function adminList(): Promise<AdminRestaurant[]> {
 }
 export async function adminUpdate(
   rid: string,
-  patch: Partial<Pick<AdminRestaurant, "plan" | "renewsAt" | "status" | "name" | "owner" | "phone" | "city" | "notes" | "allowGateway" | "allowWaApi">> & { graceUntil?: string | null },
+  patch: Partial<Pick<AdminRestaurant, "plan" | "renewsAt" | "status" | "name" | "owner" | "phone" | "city" | "notes" | "allowGateway" | "allowWaApi" | "addons">> & { graceUntil?: string | null },
 ) {
   const { error } = await sb().rpc("admin_update_restaurant", { r: rid, patch });
   if (error) throw new Error(error.message);
@@ -1102,13 +1121,13 @@ export const adminDelete = (rid: string, confirmName: string) =>
 /* ---------------- platform (Restropi team) ---------------- */
 import { DEFAULT_REMINDERS, remindersOf, type PlanReminders } from "./plan-status";
 export { DEFAULT_REMINDERS, remindersOf, type PlanReminders };
-export interface PlatformSettings { whatsapp: string; upi: string; payee: string; reminders?: PlanReminders }
+export interface PlatformSettings { whatsapp: string; upi: string; payee: string; reminders?: PlanReminders; addonPrices?: AddonPrices }
 export interface PlanCoupon { code: string; kind: "percent" | "flat"; value: number; plans: string[]; valid_to: string | null; max_uses: number | null; uses: number; active: boolean; note: string | null }
 
 /** Where owners send plan requests and pay. Any signed-in person can read it. */
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   const { data } = await sb().from("platform_settings").select("*").eq("id", 1).maybeSingle();
-  return { whatsapp: data?.whatsapp ?? "", upi: data?.upi ?? "", payee: data?.payee ?? "", reminders: remindersOf(data) };
+  return { whatsapp: data?.whatsapp ?? "", upi: data?.upi ?? "", payee: data?.payee ?? "", reminders: remindersOf(data), addonPrices: cleanPrices(data?.addon_prices) };
 }
 export async function savePlatformSettings(p: PlatformSettings) {
   const { error } = await sb()
@@ -1120,6 +1139,7 @@ export async function savePlatformSettings(p: PlatformSettings) {
       ...(p.reminders
         ? { remind_days: p.reminders.days, remind_from: p.reminders.from, remind_email: p.reminders.email, remind_app: p.reminders.app }
         : {}),
+      ...(p.addonPrices ? { addon_prices: cleanPrices(p.addonPrices) } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);

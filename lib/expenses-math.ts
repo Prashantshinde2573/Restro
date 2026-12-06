@@ -61,8 +61,9 @@ export interface DayAccount {
   cashLeft: number;
   /** opening cash put in the drawer that morning (0 when none was entered) */
   opening: number;
-  /** what should be in the drawer: opening + cash collected − expenses paid in cash */
+  /** what should be in the drawer: opening + cash collected + khata paid in cash − expenses paid in cash */
   drawer: number;
+  khataCash: number;
 }
 /** The opening cash an outlet entered for a day (0 when none). */
 export const openingFor = (floats: CashFloat[], outletId: string, day: string) =>
@@ -70,7 +71,8 @@ export const openingFor = (floats: CashFloat[], outletId: string, day: string) =
 /** One day's account: what came in, what went out (daily expenses only). */
 /** Opening cash can be 0 (none) up to ₹10 lakh. */
 export const okOpening = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1_000_000;
-export function dayAccount(orders: Order[], expenses: Expense[], outletId: string, day: string, opening = 0): DayAccount {
+/** `khataCash`: money paid into khatas in cash that day (it goes in the drawer too). */
+export function dayAccount(orders: Order[], expenses: Expense[], outletId: string, day: string, opening = 0, khataCash = 0): DayAccount {
   const [from, to] = dayRange(day);
   const bills = billsIn(orders, outletId, from, to);
   const sales = money(bills.reduce((s, o) => s + paidAmount(o), 0));
@@ -79,7 +81,7 @@ export function dayAccount(orders: Order[], expenses: Expense[], outletId: strin
   const spent = money(mine.reduce((s, e) => s + e.amount, 0));
   const spentCash = money(mine.filter((e) => e.mode === "cash").reduce((s, e) => s + e.amount, 0));
   const open = okOpening(opening) ? money(opening) : 0;
-  return { bills: bills.length, sales, cashIn, spent, spentCash, left: money(sales - spent), cashLeft: money(cashIn - spentCash), opening: open, drawer: money(open + cashIn - spentCash) };
+  return { bills: bills.length, sales, cashIn, spent, spentCash, left: money(sales - spent), cashLeft: money(cashIn - spentCash), opening: open, drawer: money(open + cashIn + Math.max(0, khataCash) - spentCash), khataCash: money(Math.max(0, khataCash)) };
 }
 
 export interface MonthPL {

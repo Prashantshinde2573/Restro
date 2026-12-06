@@ -4,6 +4,7 @@
 //
 // Every store mirrors a Supabase table for this restaurant (rid), so all
 // phones and tablets see the same data live. A new restaurant starts empty.
+import { syncKhataBills } from "./khata";
 import { useMemo } from "react";
 import { gstRate, setGstRate } from "./format";
 import { cloudConfigured, createStore, hydrateStores } from "./store";
@@ -177,8 +178,8 @@ export function useCurrentOutlet(): Outlet {
 const blankOutlet: Outlet = { id: "", name: "", address: "", businessType: "restaurant", upi: "", payFirst: false };
 /** Is a feature on for this plan and this outlet's type? */
 export function useFeature(f: Feature): FeatureState {
-  const { plan } = useAccount();
-  return featureState(f, plan, outletKinds(useCurrentOutlet()));
+  const { plan, addons } = useAccount();
+  return featureState(f, plan, outletKinds(useCurrentOutlet()), addons);
 }
 /** Can the signed-in member do this, in the current outlet? */
 export function useCan(p: Perm): boolean {
@@ -234,7 +235,7 @@ export function googleReviewLink(u: string | undefined): string | null {
 }
 
 /* ---------------- orders ---------------- */
-export const methodLabel: Record<PayMethod, string> = { upi: "UPI", cash: "Cash", card: "Card" };
+export const methodLabel: Record<PayMethod, string> = { upi: "UPI", cash: "Cash", card: "Card", khata: "Khata" };
 /** The way the guest wants to pay at the counter (an unfinished online payment is not one). */
 export const counterPref = (os: Pick<Order, "payPreference">[]): PayMethod | undefined =>
   os.map((o) => o.payPreference).find((p): p is PayMethod => !!p && p !== "online");
@@ -254,7 +255,7 @@ export const readyToServe = (o: Pick<Order, "status" | "kitchenStatus" | "lines"
   return o.lines.map((l, idx) => ({ ...l, idx })).filter((l) => l.done && l.readyAt && !l.servedAt);
 };
 export const toAccept = (o: Pick<Order, "status" | "payPreference" | "createdAt" | "gateway">) => o.status === "new" && !payingOnline(o);
-export const paymentsText = (p?: Payment[]) => (p?.length ? p.map((x) => `${methodLabel[x.method]} ₹${x.amount.toLocaleString("en-IN")}`).join(" + ") : "—");
+export const paymentsText = (p?: Payment[]) => (p?.length ? p.map((x) => `${methodLabel[x.method]}${x.khataName ? ` (${x.khataName})` : ""} ₹${x.amount.toLocaleString("en-IN")}`).join(" + ") : "—");
 
 export const billOf = (o: Order) => Math.round(o.lines.reduce((s, l) => s + l.qty * l.price, 0) * (1 + gstRate()));
 const orderStore = createStore<Order[]>([], "orders", { kind: "collection", coll: "orders", guest: "own" });
@@ -643,6 +644,7 @@ export const orderActions = {
       ),
     );
     logActivity("payment", `Marked unpaid: ${list.map((o) => `#${o.number}`).join(", ")} · ${where(list[0])} (was ${paymentsText(list.flatMap((o) => o.payments ?? []))})`, list[0].outletId);
+    syncKhataBills(orderStore.get().filter((o) => ids.includes(o.id)), who);
     return list;
   },
   /** Settle one or more orders (a party's bill) with one or more payments. */
@@ -681,6 +683,7 @@ export const orderActions = {
     );
     const o0 = orderStore.get().find((o) => ids.includes(o.id));
     if (o0 && !confirmedBy) logActivity("payment", `Bill paid · ${where(o0)} · ${paymentsText(payments)}`, o0.outletId);
+    syncKhataBills(orderStore.get().filter((o) => ids.includes(o.id)), confirmedBy ?? by);
   },
   /** The guest paid part of the bill from their phone (e.g. the UPI half of
    *  "Cash + UPI"). The order stays open; the cashier collects the rest. */
@@ -701,7 +704,9 @@ export const orderActions = {
     );
   },
   /** Correct how a bill was paid after the fact — logged for the owner. */
-  editPayment(id: string, payments: Payment[], by: string) {
+  editPayment(id: string, paymentsIn: Payment[], by: string) {
+    // a part changed from khata to cash/UPI/card no longer belongs to anyone's khata
+    const payments = paymentsIn.map((p) => (p.method === "khata" ? p : { method: p.method, amount: p.amount }));
     const was = orderStore.get().find((o) => o.id === id);
     if (was) logActivity("payment", `Changed how #${was.number} was paid: ${paymentsText(was.payments)} → ${paymentsText(payments)}`, was.outletId);
     patchOrder(id, (o) => ({
@@ -713,6 +718,7 @@ export const orderActions = {
         { at: new Date().toISOString(), by, text: `Changed from ${paymentsText(o.payments)} to ${paymentsText(payments)}` },
       ],
     }));
+    syncKhataBills(orderStore.get().filter((o) => o.id === id), by);
   },
 };
 
@@ -878,7 +884,7 @@ export function stampsForGuestPayment(list: Order[], claim: PayClaim) {
   const outlet = outletStore.get().find((x) => x.id === list[0]?.outletId) ?? outletStore.get()[0];
   const prog = stampProgramOf(outlet, outletStore.get());
   if (!outlet || !prog?.on) return;
-  if (featureState("stamps", accountStore.get().plan, outletKinds(outlet)) !== "ok") return;
+  if (featureState("stamps", accountStore.get().plan, outletKinds(outlet), accountStore.get().addons) !== "ok") return;
   const p = programOf(prog);
   const me = currentMember();
   const guest = findGuest(phone, outlet.id);

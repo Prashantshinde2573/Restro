@@ -104,7 +104,7 @@ export function byCategory(orders: Order[], menu: MenuItem[], catName: (id: stri
 }
 
 export function byMethod(orders: Order[]) {
-  const m: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0 };
+  const m: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0, khata: 0 };
   for (const o of paid(orders)) {
     if (o.payments?.length) o.payments.forEach((p) => (m[p.method] += p.amount));
     else if (o.payment && o.payment !== "split") m[o.payment] += billOf(o);

@@ -3,7 +3,7 @@
 import { env, log } from "@/lib/server/env";
 import { json, sameSite } from "@/lib/server/http";
 import { allow } from "@/lib/server/limit";
-import { createOrder, planPayReady, quote, rz, settlePlanOrder, afterPaid } from "@/lib/server/razorpay";
+import { createOrder, planPayReady, quote, quoteAddon, rz, settlePlanOrder, afterPaid } from "@/lib/server/razorpay";
 import { admin, caller } from "@/lib/server/supabase-admin";
 import { siteOrigin } from "@/lib/server/env";
 
@@ -15,23 +15,26 @@ export async function POST(req: Request) {
   if (!sameSite(req)) return json({ error: "Forbidden" }, 403);
   const me = await caller(req);
   if (!me) return json({ error: "Sign in first" }, 401);
-  const b = (await req.json().catch(() => ({}))) as { rid?: unknown; plan?: unknown; cycle?: unknown; coupon?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { rid?: unknown; plan?: unknown; cycle?: unknown; coupon?: unknown; addons?: unknown; addon?: unknown };
   const rid = String(b.rid ?? "").slice(0, 80);
   const db = admin();
-  const { data: r } = await db.from("restaurants").select("id, name, owner, owner_email, phone, owner_uid, status").eq("id", rid).maybeSingle();
+  const { data: r } = await db.from("restaurants").select("id, name, owner, owner_email, phone, owner_uid, status, plan, renews_at, trial_until, addons").eq("id", rid).maybeSingle();
   if (!r || r.owner_uid !== me.id) return json({ error: "Only the owner can pay for the plan" }, 403);
   if (!me.mfaOk) return json({ error: "Sign in again with your two-step code" }, 401);
   if (r.status === "suspended") return json({ error: "This restaurant is paused by the Restropi team. Please contact them." }, 403);
   if (!(await allow("planpay", me.id, 12, 60))) return json({ error: "Too many tries. Please wait a bit." }, 429);
   let q;
   try {
-    q = await quote(String(b.plan ?? ""), String(b.cycle ?? ""), b.coupon ? String(b.coupon).slice(0, 40) : null);
+    const wanted = Array.isArray(b.addons) ? b.addons.map(String).slice(0, 30) : [];
+    q = b.addon
+      ? await quoteAddon(r, String(b.addon).slice(0, 40))
+      : await quote(String(b.plan ?? ""), String(b.cycle ?? ""), b.coupon ? String(b.coupon).slice(0, 40) : null, wanted, r.addons ?? []);
   } catch (e) {
     return json({ error: (e as Error).message }, 400);
   }
   const { data: o, error } = await db
     .from("plan_orders")
-    .insert({ rid, plan: q.plan, months: q.months, list_price: q.list, coupon: q.coupon, off: q.off, gst: q.gst, amount: q.amount, created_by: me.id })
+    .insert({ rid, plan: q.plan, months: q.months, list_price: q.list, coupon: q.coupon, off: q.off, gst: q.gst, amount: q.amount, created_by: me.id, kind: q.kind, addons: q.addons, addons_price: q.addonsPrice })
     .select("id")
     .single();
   if (error || !o) return json({ error: "Could not start the payment. Try again." }, 500);
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
     return json({ free: true, ...res });
   }
   try {
-    const rzo = await createOrder(o.id, q.amount, { rid, plan: q.plan, months: String(q.months) });
+    const rzo = await createOrder(o.id, q.amount, { rid, plan: q.plan, months: String(q.months), kind: q.kind, ...(q.addons.length ? { addons: q.addons.join(",").slice(0, 200) } : {}) });
     await db.from("plan_orders").update({ rp_order_id: rzo.id }).eq("id", o.id);
     log("planpay.start", { rid, order: o.id, amount: q.amount });
     return json({

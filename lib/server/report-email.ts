@@ -88,7 +88,18 @@ function dailyBlock(r: DailyReport, multi: boolean) {
     { label: "UPI", value: money(r.methods.upi) },
     { label: "Card", value: money(r.methods.card) },
     { label: "Online total (UPI + card)", value: money(r.online), strong: true },
+    ...(r.khataGiven ? [{ label: "On khata (to be paid later)", value: money(r.khataGiven) }] : []),
   ])}
+  ${
+    r.khataGiven || r.khataIn.total
+      ? heading("Khata") +
+        sumTable([
+          { label: "Bills put on khata today", value: money(r.khataGiven) },
+          { label: "Paid into khatas today", value: money(r.khataIn.total), strong: true },
+          ...(r.khataIn.total ? [{ label: "of which cash / UPI / card", value: `${money(r.khataIn.cash)} / ${money(r.khataIn.upi)} / ${money(r.khataIn.card)}` }] : []),
+        ])
+      : ""
+  }
   ${heading("Expenses of the day")}
   ${exp}
   ${heading("Day's account")}
@@ -101,6 +112,7 @@ function dailyBlock(r: DailyReport, multi: boolean) {
   ${sumTable([
     { label: "Opening cash (morning change)", value: r.opening ? money(r.opening) : `<span style="color:${C.muted}">Not added</span>` },
     { label: "Cash collected", value: `+ ${money(r.cash)}` },
+    ...(r.khataIn.cash ? [{ label: "Khata paid in cash", value: `+ ${money(r.khataIn.cash)}` }] : []),
     { label: "Expenses paid in cash", value: minus(r.spentCash) },
     { label: "Should be in the drawer", value: money(r.drawer), strong: true, color: r.drawer < 0 ? ROSE : C.jadeDeep },
   ])}
@@ -136,6 +148,7 @@ export function dailyReportEmail(restaurant: string, day: string, reports: Daily
       `Left after expenses: ${rs(r.left)}`,
       `Opening cash: ${r.opening ? rs(r.opening) : "Not added"}`,
       `Should be in the drawer: ${rs(r.drawer)}`,
+      ...(r.khataGiven || r.khataIn.total ? [`Khata: given ${rs(r.khataGiven)}, paid in ${rs(r.khataIn.total)}`] : []),
       "",
     ]),
     `Made on ${madeAt(now)}. The full report is attached (PDF).`,

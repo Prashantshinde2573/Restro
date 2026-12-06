@@ -51,10 +51,11 @@ function loadCheckout() {
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /** Pay for a plan: opens Razorpay, then waits for the server to confirm with Razorpay. */
-export async function payPlan(o: { plan: string; cycle: string; coupon?: string | null; description: string }): Promise<PlanPayResult> {
+/** `addons`: add-ons to keep/add with the plan. `addon`: buy just this add-on for the rest of the plan. */
+export async function payPlan(o: { plan: string; cycle: string; coupon?: string | null; description: string; addons?: string[]; addon?: string }): Promise<PlanPayResult> {
   const rid = getCloud().rid;
   if (!rid) throw new Error("Sign in again and retry.");
-  const s = await post<Start>("/api/plan-pay/start", { rid, plan: o.plan, cycle: o.cycle, coupon: o.coupon ?? null });
+  const s = await post<Start>("/api/plan-pay/start", { rid, plan: o.plan, cycle: o.cycle, coupon: o.coupon ?? null, addons: o.addons ?? [], ...(o.addon ? { addon: o.addon } : {}) });
   if (s.free) return { status: s.status === "paid" ? "paid" : "failed", renewsTo: s.renewsTo, message: s.message };
   await loadCheckout();
   const done = await new Promise<"done" | "cancelled">((resolve) => {

@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2, Printer, PanelLeftClose, PanelLeftOpen, Receipt } from "lucide-react";
+import { Activity, BookOpen, BarChart3, Boxes, ChefHat, ChevronsUpDown, LayoutGrid, Megaphone, MoreHorizontal, ReceiptText, Settings, Sparkles, SquarePlus, UtensilsCrossed, Users, Check, Lock, KeyRound, Plus, History, Gift, Image as ImageIcon, Store, ChevronDown, Wallet, CalendarCheck, Loader2, Printer, PanelLeftClose, PanelLeftOpen, Receipt } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT, type Lang, type TKey, L } from "@/lib/i18n";
 import { FEATURES, PLAN_NAME, featureState, hasAnyPerm, inOutlet, isOwner, onPayroll, outletKinds, routeFor } from "@/lib/access";
@@ -38,7 +38,8 @@ function useNewsUnread() {
   }, []);
   return unread;
 }
-import { PlanSheet, openPlanSheet } from "./plan-sheet";
+import { PlanSheet, openPlanSheet, usePlatform } from "./plan-sheet";
+import { inr } from "@/lib/format";
 import { PrintAgent } from "./print-agent";
 import { PlanNotice, RenewBanner, usePlanStatus, useRenewBadge } from "./plan-reminder";
 import { dateIN } from "@/lib/plan-status";
@@ -64,6 +65,7 @@ const groups: { key: TKey; items: NavItem[] }[] = [
       { href: "/app/menu", key: "menu", icon: UtensilsCrossed },
       { href: "/app/inventory", key: "inventory", icon: Boxes },
       { href: "/app/expenses", key: "expenses", icon: Receipt },
+      { href: "/app/khata", key: "khata", icon: BookOpen },
       { href: "/app/access", key: "access", icon: KeyRound },
       { href: "/app/payroll", key: "payroll", icon: Wallet },
       { href: "/app/attendance", key: "attendance", icon: CalendarCheck },
@@ -119,7 +121,7 @@ type NavState = "ok" | "locked";
 function useNav() {
   const me = useMe();
   const outlet = useCurrentOutlet();
-  const { plan } = useAccount();
+  const { plan, addons } = useAccount();
   const owner = isOwner(me);
   const ended = usePlanStatus().locked; // plan ended (or paused): old data shows; New order is locked
   const state = (href: string): NavState | null => {
@@ -132,7 +134,7 @@ function useNav() {
     if (href === "/app/attendance" && !onPayroll(me)) return null; // the owner, and sub admins the owner doesn't pay through the app
     if (href === "/app/posters") return owner && cloudConfigured ? "ok" : null; // festival posters: the owner only
     if (r.feature) {
-      const f = featureState(r.feature, plan, outletKinds(outlet));
+      const f = featureState(r.feature, plan, outletKinds(outlet), addons);
       if (f === "type") return null; // not used in this kind of outlet — hidden
       if (f === "plan") return owner ? "locked" : null; // owners see what an upgrade adds
     }
@@ -569,11 +571,12 @@ function RouteGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const me = useMe();
   const outlet = useCurrentOutlet();
-  const { plan } = useAccount();
+  const { plan, addons } = useAccount();
   const r = routeFor(path);
   const membersReady = useReady("members");
   const ended = usePlanStatus();
   const account = useAccount();
+  const platform = usePlatform();
   // the plan ended (or was paused): old data still shows; a new order can't be taken
   if (ended.locked && path.startsWith("/app/pos")) {
     const paused = account.status === "suspended";
@@ -589,7 +592,7 @@ function RouteGate({ children }: { children: ReactNode }) {
   if (!r) return <>{children}</>;
   // who you are isn't known for a moment after opening: wait, don't say "No access"
   if (!me && !membersReady) return <FullLoader />;
-  const f = r.feature ? featureState(r.feature, plan, outletKinds(outlet)) : "ok";
+  const f = r.feature ? featureState(r.feature, plan, outletKinds(outlet), addons) : "ok";
   const allowed = isOwner(me) || (r.perm && r.perm !== "ownerOrSettings" ? hasAnyPerm(me, r.perm) && inOutlet(me, outlet.id) : true);
   if (f === "ok" && allowed) return <>{children}</>;
   const need = r.feature ? FEATURES[r.feature] : null;
@@ -612,7 +615,14 @@ function RouteGate({ children }: { children: ReactNode }) {
         <>
           <h1 className="mt-4 text-[22px] font-semibold">{L(need?.label)}</h1>
           <p className="mt-1 max-w-sm text-[15px] text-muted">{L("Part of the")} {PLAN_NAME[need!.plan]} {L("plan. You're on")} {PLAN_NAME[plan]}.</p>
-          {isOwner(me) && <Button className="mt-5" onClick={() => openPlanSheet(need!.plan)}>{L("Upgrade to")} {PLAN_NAME[need!.plan]}</Button>}
+          {isOwner(me) && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => openPlanSheet(need!.plan)}>{L("Upgrade to")} {PLAN_NAME[need!.plan]}</Button>
+              {r.feature && (platform?.addonPrices?.[r.feature] ?? 0) > 0 && (
+                <Button variant="tinted" onClick={() => openPlanSheet(undefined, r.feature)}>{L("Only this · {0}/mo", inr(platform!.addonPrices![r.feature]!))}</Button>
+              )}
+            </div>
+          )}
           {!isOwner(me) && <Pill tone="neutral" className="mt-4">{L("Ask your owner to upgrade")}</Pill>}
         </>
       )}

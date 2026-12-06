@@ -96,6 +96,7 @@ export const en: Manual = {
             ["Daily and monthly report by email (PDF), share on WhatsApp", "✓", "✓", "✓", "✓"],
             ["Staff access, payment confirmation", "✓", "✓", "✓", "✓"],
             ["QR ordering and payment from the table", "✓", "✓", "✓", "✓"],
+            ["Khata: credit for regular guests, WhatsApp to each guest", "Add-on", "✓", "✓", "✓"],
             ["Split the bill equally by guest", "—", "✓", "✓", "✓"],
             ["Stock and dish costing", "—", "✓", "✓", "✓"],
             ["Staff attendance and salary slips", "—", "✓", "✓", "✓"],

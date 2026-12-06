@@ -1,7 +1,7 @@
 // The numbers in the daily report and the monthly profit & loss PDFs. Plain functions with no app
 // state, so the same code runs in the app (Download / Share) and on the server (the email).
 // They follow lib/stats.ts and lib/expenses-math.ts exactly (tests check they agree).
-import type { Category, Expense, MenuItem, Order, OrderChannel, PayMethod } from "./types";
+import type { Category, Expense, KhataEntry, MenuItem, Order, OrderChannel, PayMethod } from "./types";
 
 const money = (n: number) => Math.round(n * 100) / 100;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -60,21 +60,25 @@ export interface DailyReport {
   cashLeft: number;
   /** opening cash put in the drawer (0 when none) */
   opening: number;
-  /** opening + cash collected − expenses paid in cash */
+  /** opening + cash collected + khata paid in cash − expenses paid in cash */
   drawer: number;
+  /** bills put on khata today (sales, not money yet) */
+  khataGiven: number;
+  /** money paid into khatas today, by how it came */
+  khataIn: { cash: number; upi: number; card: number; total: number };
   topDishes: { name: string; qty: number; sales: number }[];
   categories: { name: string; sales: number }[];
   channels: { name: string; bills: number }[];
 }
 
-export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number }): DailyReport {
+export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number; khata?: KhataEntry[] }): DailyReport {
   const { orders, expenses, menu, categories, outletId, outletName, gst, day } = input;
   const [from, to] = istDayRange(day);
   const all = mineOrders(orders, outletId, from, to);
   const bills = all.filter((o) => o.status === "paid");
   const sales = money(bills.reduce((s, o) => s + collected(o, gst), 0));
   const tax = money(bills.reduce((s, o) => s + gstInside(collected(o, gst), gst), 0));
-  const methods: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0 };
+  const methods: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0, khata: 0 };
   for (const o of bills) {
     if (o.payments?.length) o.payments.forEach((p) => (methods[p.method] = money(methods[p.method] + p.amount)));
     else if (o.payment && o.payment !== "split") methods[o.payment] = money(methods[o.payment] + billWith(o, gst));
@@ -83,6 +87,13 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
   const exp = expenses.filter((e) => e.kind === "daily" && e.outletId === outletId && e.date === day);
   const spent = money(exp.reduce((s, e) => s + e.amount, 0));
   const spentCash = money(exp.filter((e) => e.mode === "cash").reduce((s, e) => s + e.amount, 0));
+  const kin = { cash: 0, upi: 0, card: 0, total: 0 };
+  for (const e of input.khata ?? []) {
+    if (e.kind !== "payment" || e.outletId !== outletId || e.date !== day || !(e.amount > 0)) continue;
+    const m = e.mode ?? "cash";
+    kin[m] = money(kin[m] + e.amount);
+    kin.total = money(kin.total + e.amount);
+  }
   const dish = new Map<string, { name: string; qty: number; sales: number }>();
   const catOf = new Map(menu.map((m) => [m.id, m.categoryId]));
   const catName = new Map(categories.map((c) => [c.id, c.name]));
@@ -117,7 +128,9 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
     left: money(sales - spent),
     cashLeft: money(methods.cash - spentCash),
     opening: money(Math.max(0, input.opening ?? 0)),
-    drawer: money(Math.max(0, input.opening ?? 0) + methods.cash - spentCash),
+    drawer: money(Math.max(0, input.opening ?? 0) + methods.cash + kin.cash - spentCash),
+    khataGiven: methods.khata,
+    khataIn: kin,
     topDishes: [...dish.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),
     categories: [...cats.entries()].map(([name, s]) => ({ name, sales: s })).sort((a, b) => b.sales - a.sales),
     channels: [...ch.entries()].map(([name, n]) => ({ name, bills: n })).sort((a, b) => b.bills - a.bills),

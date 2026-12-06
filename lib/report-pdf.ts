@@ -173,6 +173,14 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     w.row("UPI", rs(r.methods.upi));
     w.row("Card", rs(r.methods.card));
     w.row("Online total (UPI + card)", rs(r.online), { bold: true });
+    if (r.khataGiven) w.row("On khata (to be paid later)", rs(r.khataGiven));
+
+    if (r.khataGiven || r.khataIn.total) {
+      w.section("Khata");
+      w.row("Bills put on khata today", rs(r.khataGiven));
+      w.row("Paid into khatas today", rs(r.khataIn.total), { bold: true });
+      if (r.khataIn.total) w.note(`Cash ${rs(r.khataIn.cash)} - UPI ${rs(r.khataIn.upi)} - Card ${rs(r.khataIn.card)}. Khata cash is in the drawer below.`);
+    }
 
     w.section("Expenses of the day");
     if (r.expenses.length) w.table([{ label: "What for", x: M }, { label: "Paid by", x: M + 120 }, { label: "Note", x: M + 170 }, { label: "Added by", x: M + 320 }, { label: "Amount", x: W - M }], r.expenses.map((e) => [e.category, MODE[e.mode] ?? e.mode, e.note ?? "", e.by, rs(e.amount)]));
@@ -187,6 +195,7 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     w.section("Cash drawer");
     w.row("Opening cash (morning change)", r.opening ? rs(r.opening) : "Not added");
     w.row("Cash collected", `+ ${rs(r.cash)}`);
+    if (r.khataIn.cash) w.row("Khata paid in cash", `+ ${rs(r.khataIn.cash)}`);
     w.row("Expenses paid in cash", `- ${rs(r.spentCash)}`);
     w.row("Should be in the drawer", rs(r.drawer), { bold: true, color: r.drawer < 0 ? ROSE : JADE, size: 12 });
     w.note("Opening cash is not sales or an expense: profit & loss does not change. Monthly expenses (salary, rent...) are in the monthly profit & loss.");

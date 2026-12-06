@@ -45,7 +45,7 @@ describe("daily report", () => {
     expect(r.bills).toBe(3);
     expect(r.cancelled).toBe(1);
     expect(r.sales).toBe(420 + 630 + 420);
-    expect(r.methods).toEqual({ cash: 420, upi: 630, card: 420 });
+    expect(r.methods).toEqual({ cash: 420, upi: 630, card: 420, khata: 0 });
     expect(r.cash + r.online).toBe(r.sales);
     expect(r.spent).toBe(200);
     expect(r.spentCash).toBe(150);

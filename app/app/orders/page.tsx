@@ -102,10 +102,12 @@ export default function OrdersPage() {
   const today0 = startOfDay();
   const paidTodayList = list.filter((o) => o.status === "paid" && new Date(o.createdAt).getTime() >= today0);
   const paidToday = paidTodayList.reduce((s, o) => s + paidSum(o.payments ?? []), 0);
-  const byMethod = (["upi", "cash", "card"] as const).map((m) => ({
-    m,
-    amt: paidTodayList.reduce((s, o) => s + (o.payments ?? []).filter((p) => p.method === m).reduce((a, p) => a + p.amount, 0), 0),
-  }));
+  const byMethod = (["upi", "cash", "card", "khata"] as const)
+    .map((m) => ({
+      m,
+      amt: paidTodayList.reduce((s, o) => s + (o.payments ?? []).filter((p) => p.method === m).reduce((a, p) => a + p.amount, 0), 0),
+    }))
+    .filter((x) => x.m !== "khata" || x.amt > 0);
   type Step = { label: string; onClick: () => void; tone?: "primary" | "dark" } | null;
   /** The one next step for a card. */
   const nextStep = (o: Order): Step => {
@@ -146,7 +148,7 @@ export default function OrdersPage() {
       </PageHeader>
       <Page className="space-y-4">
         {filter === "paid" && (
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-group bg-line/70">
+          <div className={clsx("grid gap-px overflow-hidden rounded-group bg-line/70", byMethod.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
             {byMethod.map(({ m, amt }) => (
               <div key={m} className="bg-surface p-3.5">
                 <div className="text-[13px] text-muted">{methodLabel[m]}</div>
