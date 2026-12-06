@@ -9,10 +9,10 @@ import { ArrowLeft, BookOpen, CircleHelp, Mail, MessageCircle, SendHorizontal } 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { HELP_LANGS, MANUALS, SUPPORT, boldParts, faqsForPath, searchHelp, sectionForPath, type Block, type Faq, type HelpLang, type Manual, type Section } from "@/lib/help";
-import { DEFAULT_CONTACT_WHATSAPP } from "@/lib/config";
+import { CONTACT_WHATSAPP } from "@/lib/config";
 import { Sheet } from "./ui";
 
-const CONTACT_WA = (process.env.NEXT_PUBLIC_CONTACT_WHATSAPP || DEFAULT_CONTACT_WHATSAPP).replace(/\D/g, "");
+const CONTACT_WA = CONTACT_WHATSAPP;
 const LANG_LABEL: Record<HelpLang, string> = { en: "EN", mr: "मराठी", hi: "हिंदी" };
 
 /** Which step-by-step guides belong to each topic. */
