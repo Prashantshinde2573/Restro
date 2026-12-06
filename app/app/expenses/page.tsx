@@ -50,6 +50,19 @@ export default function ExpensesPage() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "monthly") setTab("monthly");
   }, []);
+  // left open past midnight: "Today" moves to the new day, so nothing is added to yesterday by mistake
+  useEffect(() => {
+    let last = dayKey();
+    const t = window.setInterval(() => {
+      const now = dayKey();
+      if (now === last) return;
+      setDay((d) => (d === last ? now : d));
+      setMonth((m) => (m === last.slice(0, 7) ? now.slice(0, 7) : m));
+      setDraft((x) => (x && !x.id && x.date === last ? { ...x, date: now, month: now.slice(0, 7) } : x));
+      last = now;
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   // the day's account: that day's bills (every bill of the day, not only the ones loaded) and daily expenses
   const [from, to] = dayRange(day);

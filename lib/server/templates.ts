@@ -3,15 +3,15 @@
 import { SITE_URL } from "@/lib/site";
 import { env } from "./env";
 
-const C = { jade: "#0e7a5f", jadeDeep: "#095442", jadeSoft: "#e2f1eb", ink: "#18211e", muted: "#5d6763", line: "#e6e8e4", canvas: "#f3f4f1" };
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export const C = { jade: "#0e7a5f", jadeDeep: "#095442", jadeSoft: "#e2f1eb", ink: "#18211e", muted: "#5d6763", line: "#e6e8e4", canvas: "#f3f4f1" };
+export const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 type Mail = { subject: string; html: string; text: string };
 
-function layout(o: { preheader: string; title: string; body: string; footer?: string }) {
+export function layout(o: { preheader: string; title: string; body: string; footer?: string }) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
 <title>${esc(o.title)}</title></head>
