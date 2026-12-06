@@ -66,7 +66,7 @@ export const FEATURES: Record<Feature, { label: string; plan: PlanId; types: Bus
   insights: { label: "Insights and Leak guard", plan: "pro", types: BOTH },
   menuEngineering: { label: "What's working (menu engineering)", plan: "pro", types: BOTH },
   payroll: { label: "Staff attendance and salary", plan: "growth", types: BOTH },
-  expenses: { label: "Expenses and profit", plan: "starter", types: BOTH },
+  expenses: { label: "Cash, expenses and profit", plan: "starter", types: BOTH },
   activity: { label: "Activity log (who did what)", plan: "growth", types: BOTH },
   waApi: { label: "WhatsApp API (automatic messages)", plan: "pro", types: BOTH },
 };
@@ -132,7 +132,7 @@ export const PERM_GROUPS: { title: string; perms: { key: Perm; label: string; fe
       { key: "refund", label: "Cancel orders and dishes (approves others' cancel requests)" },
       { key: "editPayment", label: "Change how a bill was paid" },
       { key: "confirmPay", label: "Confirm payments (bills close without the owner's OK)" },
-      { key: "expenses", label: "Expenses and profit (add daily and monthly expenses, see profit)", feature: "expenses" },
+      { key: "expenses", label: "Cash & expenses (opening cash, daily and monthly expenses, see profit)", feature: "expenses" },
     ],
   },
   {

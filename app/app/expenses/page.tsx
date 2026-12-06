@@ -120,7 +120,7 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader
-        title={L("Expenses")}
+        title={L("Cash & expenses")}
         subtitle={outlet.name}
         actions={<Button size="sm" onClick={() => open(tab)}><Plus size={16} /> {L("Add expense")}</Button>}
       >
