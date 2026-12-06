@@ -1128,6 +1128,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Staff attendance and salary": ["स्टाफ हजेरी आणि पगार", "स्टाफ हाज़िरी और वेतन"],
   "Staff attendance and salary (approve days, pay)": ["स्टाफ हजेरी आणि पगार (दिवस मंजूर करा, पगार द्या)", "स्टाफ हाज़िरी और वेतन (दिन मंज़ूर करें, वेतन दें)"],
   "Members": ["सदस्य", "सदस्य"],
+  "Sending. The email will arrive in a minute.": ["पाठवत आहे. Email एका मिनिटात येईल.", "भेज रहे हैं. Email एक मिनट में आएगा."],
   "Cash & expenses": ["गल्ला आणि खर्च", "गल्ला और खर्च"],
   "Opening cash": ["सकाळचे सुट्टे", "सुबह के खुले पैसे"],
   "The change you put in the cash drawer when the day starts. It is not sales or an expense, so profit & loss does not change. It only helps to know how much cash should be in the drawer.": ["दिवस सुरू होताना गल्ल्यात ठेवलेले सुट्टे पैसे. ही विक्री नाही आणि खर्चही नाही, त्यामुळे नफा-तोटा बदलत नाही. गल्ल्यात किती cash असायला हवी ते कळायला मदत होते.", "दिन शुरू होते समय गल्ले में रखे खुले पैसे. यह बिक्री नहीं और खर्च भी नहीं, इसलिए मुनाफ़ा-नुकसान नहीं बदलता. गल्ले में कितना कैश होना चाहिए, यह जानने में मदद मिलती है."],

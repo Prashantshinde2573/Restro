@@ -29,7 +29,7 @@ export function ReportEmail() {
   };
   const now = async (k: "daily" | "monthly") => {
     setBusy(k); setErr("");
-    try { await saveReportSettings(s); await sendReportNow(k); toast(L("Sent. Check your email.")); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+    try { await sendReportNow(k, s); toast(L("Sending. The email will arrive in a minute.")); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   return (
     <div className="space-y-4">
