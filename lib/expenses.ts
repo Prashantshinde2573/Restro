@@ -7,11 +7,31 @@ import { fetchExpensesForMonth } from "./cloud";
 import { logActivity } from "./live";
 import { cloudConfigured, createStore } from "./store";
 import { inr } from "./format";
-import type { Expense, ExpenseKind } from "./types";
+import type { CashFloat, Expense, ExpenseKind } from "./types";
 
 const store = createStore<Expense[]>([], "expenses", { kind: "collection", coll: "expenses" });
 export const useExpenses = () => store.use();
 export const getExpenses = () => store.get();
+
+// Opening cash (change in the drawer at the start of the day): table `cash_floats`, same people as expenses.
+const floatStore = createStore<CashFloat[]>([], "cashFloats", { kind: "collection", coll: "cash_floats" });
+export const useCashFloats = () => floatStore.use();
+export const floatActions = {
+  /** Set (or change) a day's opening cash; 0 removes it. */
+  set(outletId: string, date: string, amount: number, by: string) {
+    const id = `${outletId}|${date}`;
+    const old = floatStore.get().find((f) => f.id === id);
+    if (amount <= 0) {
+      if (!old) return;
+      floatStore.set(floatStore.get().filter((f) => f.id !== id));
+      logActivity("expense", `Removed opening cash ${inr(old.amount)} (${date})`, outletId);
+      return;
+    }
+    const f: CashFloat = { id, date, amount, outletId, by, at: new Date().toISOString() };
+    floatStore.set(old ? floatStore.get().map((x) => (x.id === id ? f : x)) : [f, ...floatStore.get()]);
+    logActivity("expense", old ? `Changed opening cash ${inr(old.amount)} → ${inr(amount)} (${date})` : `Opening cash ${inr(amount)} (${date})`, outletId);
+  },
+};
 
 export const DAILY_CATEGORIES = ["Vegetables & grocery", "Milk & dairy", "Gas", "Packing", "Cleaning", "Transport", "Staff tea & food", "Repairs", "Other"];
 export const MONTHLY_CATEGORIES = ["Salary", "Rent", "Electricity", "Water", "Internet & phone", "Loan / EMI", "Maintenance", "Marketing", "Software", "Other"];

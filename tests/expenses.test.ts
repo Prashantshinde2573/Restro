@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, dayAccount, dayKey, monthKey, monthPL, okAmount } from "@/lib/expenses-math";
+import { addDays, addMonths, dayAccount, dayKey, monthKey, monthPL, okAmount, okOpening, openingFor } from "@/lib/expenses-math";
 import { setGstRate } from "@/lib/format";
 import type { Expense, Order } from "@/lib/types";
 
@@ -54,6 +54,29 @@ describe("a day's account", () => {
     expect(d.cashIn).toBe(525);
     expect(d.spentCash).toBe(200);
     expect(d.cashLeft).toBe(325);
+    expect(d.opening).toBe(0);
+    expect(d.drawer).toBe(325);
+  });
+  it("adds the opening cash to what should be in the drawer, and nowhere else", () => {
+    const floats = [
+      { id: "o1|2026-12-05", date: "2026-12-05", amount: 2000, outletId: "o1", by: "Owner", at: "" },
+      { id: "o2|2026-12-05", date: "2026-12-05", amount: 999, outletId: "o2", by: "Owner", at: "" },
+      { id: "o1|2026-12-04", date: "2026-12-04", amount: 500, outletId: "o1", by: "Owner", at: "" },
+    ];
+    const opening = openingFor(floats, "o1", "2026-12-05");
+    expect(opening).toBe(2000);
+    const d = dayAccount(orders, expenses, "o1", "2026-12-05", opening);
+    expect(d.drawer).toBe(2325);
+    // sales, expenses and what is left don't change
+    expect(d.sales).toBe(1575);
+    expect(d.left).toBe(1275);
+    expect(d.cashLeft).toBe(325);
+    expect(openingFor(floats, "o1", "2026-12-06")).toBe(0);
+    expect(okOpening(0)).toBe(true);
+    expect(okOpening(-1)).toBe(false);
+    expect(okOpening(NaN)).toBe(false);
+    // and the month's profit is the same with or without it
+    expect(monthPL(orders, expenses, "o1", "2026-12").profit).toBe(monthPL(orders, expenses, "o1", "2026-12").profit);
   });
 });
 

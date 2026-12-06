@@ -7,7 +7,7 @@
 // A bill counts on the day (and month) it was made, the same as in Reports. GST is not the
 // restaurant's money (it goes to the government), so profit starts from sales without GST.
 import { paid, paidAmount, byMethod, taxSplit } from "./stats";
-import type { Expense, Order } from "./types";
+import type { CashFloat, Expense, Order } from "./types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** YYYY-MM-DD of a moment, in this device's time (India). */
@@ -59,9 +59,18 @@ export interface DayAccount {
   left: number;
   /** cash collected − daily expenses paid in cash */
   cashLeft: number;
+  /** opening cash put in the drawer that morning (0 when none was entered) */
+  opening: number;
+  /** what should be in the drawer: opening + cash collected − expenses paid in cash */
+  drawer: number;
 }
+/** The opening cash an outlet entered for a day (0 when none). */
+export const openingFor = (floats: CashFloat[], outletId: string, day: string) =>
+  floats.find((f) => f.outletId === outletId && f.date === day)?.amount ?? 0;
 /** One day's account: what came in, what went out (daily expenses only). */
-export function dayAccount(orders: Order[], expenses: Expense[], outletId: string, day: string): DayAccount {
+/** Opening cash can be 0 (none) up to ₹10 lakh. */
+export const okOpening = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1_000_000;
+export function dayAccount(orders: Order[], expenses: Expense[], outletId: string, day: string, opening = 0): DayAccount {
   const [from, to] = dayRange(day);
   const bills = billsIn(orders, outletId, from, to);
   const sales = money(bills.reduce((s, o) => s + paidAmount(o), 0));
@@ -69,7 +78,8 @@ export function dayAccount(orders: Order[], expenses: Expense[], outletId: strin
   const mine = expenses.filter((e) => e.kind === "daily" && e.outletId === outletId && e.date === day);
   const spent = money(mine.reduce((s, e) => s + e.amount, 0));
   const spentCash = money(mine.filter((e) => e.mode === "cash").reduce((s, e) => s + e.amount, 0));
-  return { bills: bills.length, sales, cashIn, spent, spentCash, left: money(sales - spent), cashLeft: money(cashIn - spentCash) };
+  const open = okOpening(opening) ? money(opening) : 0;
+  return { bills: bills.length, sales, cashIn, spent, spentCash, left: money(sales - spent), cashLeft: money(cashIn - spentCash), opening: open, drawer: money(open + cashIn - spentCash) };
 }
 
 export interface MonthPL {

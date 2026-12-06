@@ -69,6 +69,7 @@ const TABLE: Record<string, string> = {
   staffPay: "staff_pay",
   payEntries: "pay_entries",
   expenses: "expenses",
+  cashFloats: "cash_floats",
 };
 
 /* ---------------- who is signed in on this device ---------------- */
@@ -628,6 +629,8 @@ export function connect(rid: string, role: Role, uid: string) {
       if (b.key === "calls") q = q.order("updated_at", { ascending: false }).limit(100);
       // the latest 1,000 expenses; a month's report reads its own month from the server (fetchExpensesForMonth)
       if (b.key === "expenses") q = q.order("updated_at", { ascending: false }).limit(1000);
+      // opening cash: the last ~3 months are plenty for the day's account
+      if (b.key === "cashFloats") q = q.order("updated_at", { ascending: false }).limit(400);
       return q;
     };
     const load = (tries: number): void => {

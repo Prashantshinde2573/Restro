@@ -144,10 +144,13 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     w.row("Sales collected", rs(r.sales));
     w.row("Daily expenses", `- ${rs(r.spent)}`);
     w.row("Left after expenses", rs(r.left), { bold: true, color: r.left < 0 ? ROSE : JADE, size: 12 });
-    w.row("Cash collected", rs(r.cash));
+
+    w.section("Cash drawer");
+    w.row("Opening cash (morning change)", r.opening ? rs(r.opening) : "Not added");
+    w.row("Cash collected", `+ ${rs(r.cash)}`);
     w.row("Expenses paid in cash", `- ${rs(r.spentCash)}`);
-    w.row("Cash from this day in the drawer", rs(r.cashLeft), { bold: true, color: r.cashLeft < 0 ? ROSE : JADE, size: 12 });
-    w.note("The opening cash in the drawer is not counted. Monthly expenses (salary, rent...) are in the monthly profit & loss.");
+    w.row("Should be in the drawer", rs(r.drawer), { bold: true, color: r.drawer < 0 ? ROSE : JADE, size: 12 });
+    w.note("Opening cash is not sales or an expense: profit & loss does not change. Monthly expenses (salary, rent...) are in the monthly profit & loss."); 
 
     if (r.topDishes.length) {
       w.section("Top dishes");
