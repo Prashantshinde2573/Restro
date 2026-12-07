@@ -436,11 +436,12 @@ export async function signOutEverywhere() {
   disconnect();
   await sb().auth.signOut({ scope: "global" });
 }
+/** Sign out on THIS phone or computer only; the same login stays signed in elsewhere. */
 export async function cloudSignOut() {
   setRecovering(false);
   clearDeviceCache();
   disconnect();
-  await sb().auth.signOut();
+  await sb().auth.signOut({ scope: "local" });
 }
 /** Upload a dish photo (already resized) and get its public link. */
 export async function uploadMenuPhoto(blob: Blob): Promise<string> {
