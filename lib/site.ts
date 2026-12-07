@@ -30,6 +30,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "w
   { path: "/pricing", priority: 0.9, changeFrequency: "monthly" },
   { path: "/about", priority: 0.7, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
+  { path: "/terms", priority: 0.2, changeFrequency: "yearly" },
 ];
 /** Not for search engines: the app, guest QR pages, sign-in, admin and print pages.
  *  "/app$" + "/app/" rather than "/app", which would also block /apple-icon.png. */

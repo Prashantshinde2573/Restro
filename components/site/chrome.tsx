@@ -257,7 +257,7 @@ function Socials({ className }: { className?: string }) {
 const footerCols: { t: string; links: { href: string; label: string }[] }[] = [
   { t: "Product", links: [{ href: "/#features", label: "Features" }, { href: "/#story", label: "How it works" }, { href: "/pricing", label: "Pricing" }, { href: "/pricing#compare", label: "Compare plans" }] },
   { t: "Made for", links: [{ href: "/#kinds", label: "Cafés" }, { href: "/#kinds", label: "Restaurants" }, { href: "/#kinds", label: "Cloud kitchens" }, { href: "/#kinds", label: "Bakeries" }] },
-  { t: "Restropi", links: [{ href: "/about", label: "About us" }, { href: "/#contact", label: "Book a demo" }, { href: "/login", label: "Sign in" }, { href: "/privacy", label: "Privacy policy" }, { href: "/#contact", label: "Contact us" }] },
+  { t: "Restropi", links: [{ href: "/about", label: "About us" }, { href: "/#contact", label: "Book a demo" }, { href: "/login", label: "Sign in" }, { href: "/privacy", label: "Privacy policy" }, { href: "/terms", label: "Terms & conditions" }, { href: "/#contact", label: "Contact us" }] },
 ];
 
 export function SiteFooter() {
