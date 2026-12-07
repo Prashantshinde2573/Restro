@@ -18,7 +18,7 @@ const madeAt = (t: number) =>
   new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 
 const ROSE = "#b5423a";
-const money = (n: number) => esc(rs(n));
+const money = (n: number) => esc(rs(n).replace("Rs. ", "₹"));
 const minus = (n: number) => (n ? `- ${money(n)}` : money(0));
 
 /** Three big numbers side by side. */
@@ -59,76 +59,19 @@ const note = (t: string) => `<p style="margin:8px 2px 0;font-family:${FONT};font
 const footer = (settings: string) =>
   `Sent by Restropi. The full report is attached as a PDF.<br>To change the time or stop these emails: Settings &rarr; Reports by email${settings ? "" : ""}.`;
 
+/** The email shows only the day's key numbers; everything else is in the attached PDF. */
 function dailyBlock(r: DailyReport, multi: boolean) {
-  const exp = r.expenses.length
-    ? listTable(
-        ["What for", "Paid by", "Added by", "Amount"],
-        [
-          ...r.expenses.map((e) => [`${esc(e.category)}${e.note ? `<div style="color:${C.muted};font-size:12.5px">${esc(e.note)}</div>` : ""}`, esc(MODE[e.mode] ?? e.mode), esc(e.by), money(e.amount)]),
-          ["<b>Total</b>", "", "", `<b>${money(r.spent)}</b>`],
-        ],
-      )
-    : note("No expenses added for this day.");
-  return `${multi ? `<div style="font-family:${FONT};font-size:17px;font-weight:700;color:${C.ink};margin:26px 0 10px;padding-top:18px;border-top:2px solid ${C.line}">${esc(r.outletName)}</div>` : ""}
-  ${tiles([
-    { label: "Sales", value: money(r.sales) },
-    { label: "Cash", value: money(r.cash) },
-    { label: "Online (UPI + card)", value: money(r.online) },
-    ...(r.khataGiven || r.khataDue ? [{ label: "Khata", value: money(r.khataGiven) }] : []),
-  ])}
-  ${heading("Sales")}
+  return `${multi ? `<div style="font-family:${FONT};font-size:16px;font-weight:700;color:${C.ink};margin:22px 0 8px">${esc(r.outletName)}</div>` : ""}
   ${sumTable([
-    { label: "Paid bills", value: String(r.bills) },
-    { label: "Average bill", value: money(r.avgBill) },
-    { label: "Sales without GST", value: money(r.netSales) },
-    { label: "GST in sales", value: money(r.gst) },
-    { label: "Discounts given", value: r.discounts ? minus(r.discounts) : money(0) },
-    ...(r.cancelled ? [{ label: "Cancelled orders", value: String(r.cancelled) }] : []),
-    { label: "Total sales (with GST)", value: money(r.sales), strong: true },
-  ])}
-  ${heading("Money received")}
-  ${listTable(
-    ["Method", "Bills", "Amount"],
-    [
-      ["Cash", String(r.methodBills.cash), money(r.methods.cash)],
-      ["UPI", String(r.methodBills.upi), money(r.methods.upi)],
-      ["Card", String(r.methodBills.card), money(r.methods.card)],
-      ...(r.khataGiven ? [["Khata", String(r.methodBills.khata), money(r.methods.khata)]] : []),
-      [`<b>Total</b>`, `<b>${r.bills}</b>`, `<b>${money(r.methods.cash + r.methods.upi + r.methods.card + r.methods.khata)}</b>`],
-    ],
-  )}
-  ${
-    r.khataGiven || r.khataIn.total || r.khataDue
-      ? heading("Khata") +
-        sumTable([
-          { label: "Put on khata today", value: money(r.khataGiven) },
-          { label: "Paid into khata today", value: money(r.khataIn.total) },
-          ...(r.khataIn.total ? [{ label: "of which cash / UPI / card", value: `${money(r.khataIn.cash)} / ${money(r.khataIn.upi)} / ${money(r.khataIn.card)}` }] : []),
-          ...(r.khataDue !== undefined ? [{ label: "Total due (all guests, now)", value: money(r.khataDue), strong: true, color: r.khataDue > 0 ? ROSE : C.jadeDeep }] : []),
-        ])
-      : ""
-  }
-  ${heading("Expenses of the day")}
-  ${exp}
-  ${heading("Day's account")}
-  ${sumTable([
-    { label: "Sales collected", value: money(r.sales) },
-    { label: "Daily expenses", value: minus(r.spent) },
-    { label: "Left after expenses", value: money(r.left), strong: true, color: r.left < 0 ? ROSE : C.jadeDeep },
-  ])}
-  ${heading("Cash drawer")}
-  ${sumTable([
-    { label: "Opening cash (morning change)", value: r.opening ? money(r.opening) : `<span style="color:${C.muted}">Not added</span>` },
-    { label: "Cash collected", value: `+ ${money(r.cash)}` },
-    ...(r.khataIn.cash ? [{ label: "Khata paid in cash", value: `+ ${money(r.khataIn.cash)}` }] : []),
-    { label: "Expenses paid in cash", value: minus(r.spentCash) },
+    { label: `Total sales (${r.bills} bills)`, value: money(r.sales), strong: true },
+    { label: "UPI", value: money(r.methods.upi) },
+    { label: "Card", value: money(r.methods.card) },
+    { label: "Cash", value: money(r.methods.cash) },
+    ...(r.khataGiven ? [{ label: "On khata (to be paid later)", value: money(r.khataGiven) }] : []),
+    { label: "Expenses total", value: money(r.spent) },
+    { label: "Opening cash (morning)", value: r.opening ? money(r.opening) : `<span style="color:${C.muted}">Not added</span>` },
     { label: "Should be in the drawer", value: money(r.drawer), strong: true, color: r.drawer < 0 ? ROSE : C.jadeDeep },
-  ])}
-  ${
-    r.topDishes.length
-      ? heading("Top dishes") + listTable(["Dish", "Plates", "Sales"], r.topDishes.slice(0, 5).map((d) => [esc(d.name), String(d.qty), money(d.sales)]))
-      : ""
-  }`;
+  ])}`;
 }
 
 export function dailyReportEmail(restaurant: string, day: string, reports: DailyReport[], now = Date.now()) {
@@ -140,7 +83,7 @@ export function dailyReportEmail(restaurant: string, day: string, reports: Daily
     body:
       `<p style="margin:-4px 0 18px;font-family:${FONT};font-size:14.5px;color:${C.muted}"><b style="color:${C.ink}">${esc(restaurant)}</b> &middot; ${esc(niceDay(day))}${!multi && reports[0]?.outletName ? ` &middot; ${esc(reports[0].outletName)}` : ""}</p>` +
       reports.map((r) => dailyBlock(r, multi)).join("") +
-      note(`Made on ${esc(madeAt(now))}. Opening cash is not sales or an expense, so it does not change profit. Monthly expenses (salary, rent…) are in the monthly profit &amp; loss.`),
+      note(`The full report (sales, money received, khata, every expense, cash drawer, top dishes) is in the attached PDF. Made on ${esc(madeAt(now))}.`),
     footer: footer(""),
   });
   const text = [
@@ -166,29 +109,15 @@ export function dailyReportEmail(restaurant: string, day: string, reports: Daily
 
 function monthlyBlock(r: MonthlyReport, multi: boolean) {
   const loss = r.profit < 0;
-  return `${multi ? `<div style="font-family:${FONT};font-size:17px;font-weight:700;color:${C.ink};margin:26px 0 10px;padding-top:18px;border-top:2px solid ${C.line}">${esc(r.outletName)}</div>` : ""}
-  ${tiles([
+  return `${multi ? `<div style="font-family:${FONT};font-size:16px;font-weight:700;color:${C.ink};margin:22px 0 8px">${esc(r.outletName)}</div>` : ""}
+  ${sumTable([
+    { label: `Total sales (${r.bills} bills)`, value: money(r.sales) },
     { label: "Sales without GST", value: money(r.netSales) },
-    { label: "All expenses", value: money(r.expenses) },
-    { label: loss ? "Loss" : "Profit", value: money(Math.abs(r.profit)), color: loss ? ROSE : C.jadeDeep },
-  ])}
-  ${heading("Summary")}
-  ${sumTable([
-    { label: "Paid bills", value: String(r.bills) },
-    { label: "Sales (with GST)", value: money(r.sales) },
-    { label: "GST (goes to the government)", value: minus(r.gst) },
-    { label: "Sales without GST", value: money(r.netSales), strong: true },
-    { label: "Daily expenses", value: minus(r.daily) },
-    { label: "Monthly expenses", value: minus(r.monthly) },
-    { label: loss ? "Loss" : "Profit", value: money(Math.abs(r.profit)), strong: true, color: loss ? ROSE : C.jadeDeep },
-    ...(r.margin !== null ? [{ label: "Margin (profit / sales without GST)", value: `${r.margin}%` }] : []),
-  ])}
-  ${heading("Money received")}
-  ${sumTable([
+    { label: "UPI + card", value: money(r.online) },
     { label: "Cash", value: money(r.cash) },
-    { label: "Online (UPI + card)", value: money(r.online) },
-  ])}
-  ${r.byCategory.length ? heading("Expenses by category") + listTable(["Category", "Amount"], r.byCategory.map((c) => [esc(c.category), money(c.amount)])) : ""}`;
+    { label: "Expenses total", value: money(r.expenses) },
+    { label: loss ? "Loss" : "Profit", value: money(Math.abs(r.profit)), strong: true, color: loss ? ROSE : C.jadeDeep },
+  ])}`;
 }
 
 export function monthlyReportEmail(restaurant: string, month: string, reports: MonthlyReport[], now = Date.now()) {
@@ -200,7 +129,7 @@ export function monthlyReportEmail(restaurant: string, month: string, reports: M
     body:
       `<p style="margin:-4px 0 18px;font-family:${FONT};font-size:14.5px;color:${C.muted}"><b style="color:${C.ink}">${esc(restaurant)}</b> &middot; ${esc(niceMonth(month))}</p>` +
       reports.map((r) => monthlyBlock(r, multi)).join("") +
-      note(`Made on ${esc(madeAt(now))}. Profit = sales without GST − daily expenses − monthly expenses. Every expense is listed in the attached PDF.`),
+      note(`Profit = sales without GST − daily expenses − monthly expenses. The full report with every expense is in the attached PDF. Made on ${esc(madeAt(now))}.`),
     footer: footer(""),
   });
   const text = [
