@@ -36,6 +36,11 @@ export interface RemoteBinding {
 type Writer = (b: RemoteBinding, prev: unknown, next: unknown) => void;
 let writer: Writer | null = null;
 export const remoteBindings: RemoteBinding[] = [];
+/** Called when a cloud list is created after the app already connected (a screen's code loaded late). */
+let lateBinding: ((b: RemoteBinding) => void) | null = null;
+export const setLateBindingHook = (f: ((b: RemoteBinding) => void) | null) => {
+  lateBinding = f;
+};
 export function setRemoteWriter(w: Writer | null) {
   writer = w;
 }
@@ -58,7 +63,10 @@ export function createStore<T>(initial: T, key?: string, remote?: RemoteSpec): S
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
   const binding: RemoteBinding | null = remote && key ? { key, spec: remote, empty: Array.isArray(initial) ? [] : initial, receive: (v) => { state = v as T; emit(); }, get: () => state } : null;
-  if (binding) remoteBindings.push(binding);
+  if (binding) {
+    remoteBindings.push(binding);
+    lateBinding?.(binding);
+  }
 
   // Demo mode only: keep a copy in this browser.
   const local = !!key && !cloudConfigured && typeof window !== "undefined";

@@ -14,7 +14,7 @@
 //   guest  → anonymous sign-in, no screen
 import { cleanPrices, type AddonPrices } from "./addons";
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { cloudConfigured, createStore, remoteBindings, setFresh, setReady, setRemoteWriter, type RemoteBinding } from "./store";
+import { cloudConfigured, createStore, remoteBindings, setFresh, setLateBindingHook, setReady, setRemoteWriter, type RemoteBinding } from "./store";
 import { diffFields, flushAll, initQueue, send, setQueueScope, waitingIds } from "./sync-queue";
 
 export { cloudConfigured };
@@ -522,6 +522,21 @@ const pendingIds = new Set<string>();
 
 /** Stops the catch-up listeners of the current connection. */
 let stopSync: (() => void) | null = null;
+
+// A list created after connecting (its screen's code loaded later) would never load from the server or
+// hear live changes: connect again so every list, old and new, is loaded and live.
+let lateTimer: ReturnType<typeof setTimeout> | null = null;
+setLateBindingHook(() => {
+  if (!connected || typeof window === "undefined") return;
+  if (lateTimer) clearTimeout(lateTimer);
+  lateTimer = setTimeout(() => {
+    lateTimer = null;
+    const c = connected;
+    if (!c) return;
+    disconnect();
+    connect(c.rid, c.role, c.uid);
+  }, 0);
+});
 
 function disconnect() {
   stopSync?.();
