@@ -9,7 +9,7 @@ import { DEFAULT_CONTACT_EMAIL } from "@/lib/config";
 export const metadata: Metadata = pageMeta("/privacy", "Privacy policy", "How Restropi collects, uses and protects personal data, and how we use cookies.");
 
 const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || DEFAULT_CONTACT_EMAIL;
-const UPDATED = "5 November 2026";
+const UPDATED = "7 December 2026";
 
 const cookies: { name: string; who: string; why: string; kind: string; lasts: string }[] = [
   { name: "restropi.consent", who: "Restropi", why: "Remembers whether you accepted or rejected cookies, so we don't ask again.", kind: "Necessary", lasts: "Until you clear it" },
@@ -26,11 +26,13 @@ const toc = [
   ["why", "How we use it"],
   ["share", "Who we share it with"],
   ["cookies", "Cookie policy"],
+  ["where", "Where it is stored"],
   ["keep", "How long we keep it"],
   ["safe", "How we keep it safe"],
   ["rights", "Your rights"],
   ["children", "Children"],
   ["changes", "Changes to this policy"],
+  ["grievance", "Grievance officer"],
   ["contact", "Contact us"],
 ] as const;
 
@@ -74,7 +76,7 @@ export default function PrivacyPage() {
             <article className="max-w-3xl space-y-10">
               <Sec id="who" n={1} title="Who we are">
                 <p>
-                  Restropi is software for cafés and restaurants in India: billing with GST and UPI QR, orders to the kitchen, tables and QR ordering, stock, staff and reports. In this policy, <b>&ldquo;Restropi&rdquo;, &ldquo;we&rdquo; and &ldquo;us&rdquo;</b> mean the Restropi team, based in Pune, Maharashtra.
+                  Restropi is software for cafés and restaurants in India: billing with GST and UPI QR, orders to the kitchen, tables and QR ordering, stock, staff and reports. In this policy, <b>&ldquo;Restropi&rdquo;, &ldquo;we&rdquo; and &ldquo;us&rdquo;</b> mean Restropi, run by Uddhav Jagtap, Kolhapur, Maharashtra. Using Restropi is also covered by our <a href="/terms" className="font-semibold text-jade underline-offset-4 hover:underline">Terms &amp; conditions</a>.
                 </p>
                 <p>There are two kinds of data in Restropi, and we treat them differently:</p>
                 <ul>
@@ -90,11 +92,19 @@ export default function PrivacyPage() {
                   <li><b>Restaurant staff</b>: name, mobile number, role and access. Staff sign in with a 4-digit PIN, which is stored only as a secure code, never as the PIN itself.</li>
                   <li><b>Guests who order from a table or counter QR</b>: name and mobile number, the orders placed, the bill and how it was paid, an optional rating and comment, and whether they agreed to receive offers.</li>
                   <li><b>Orders and bills</b> taken by restaurant staff, which may include a guest&apos;s name and mobile number if the staff add them.</li>
+                  <li><b>Khata (credit for regular guests)</b>: the guest&apos;s name and mobile number, the bills put on their khata, what they paid and what they still owe.</li>
+                  <li><b>Staff attendance and salary</b>, if the restaurant uses them: days worked, salary or daily rate, overtime, bonus, fines, advances and salary paid.</li>
+                  <li><b>Cash and expenses</b>: opening cash, expenses, who added them and how they were paid.</li>
+                  <li><b>Activity log</b>: which staff member did what in the app (for example, cancelled an order), so the owner can check.</li>
+                  <li><b>WhatsApp messages sent through Restropi</b> (WhatsApp API, Pro plan): the guest&apos;s number, the message, whether it was delivered, and who asked to stop receiving offers.</li>
+                  <li><b>Email address for reports</b>: where the restaurant wants its daily and monthly reports sent.</li>
                   <li><b>Menu photos</b> a restaurant uploads to create its menu automatically.</li>
+                  <li><b>Voice ordering</b>: speech is turned into text by your browser (in Chrome, by Google&apos;s speech service). Restropi receives only the text, never the recording.</li>
+                  <li><b>Error reports</b>: when something in the app fails, a short technical note (what failed, on which screen) so we can fix it.</li>
                   <li><b>Technical data</b>: device and browser type, pages visited and approximate location (city level), collected through cookies and similar technologies, as described in the cookie policy below.</li>
                 </ul>
                 <p>
-                  <b>Payments:</b> guests pay restaurants directly by UPI, cash or card. Money goes straight to the restaurant&apos;s own UPI ID or card machine. Restropi does not receive, hold or process these payments, and we never collect card numbers, UPI PINs or bank passwords.
+                  <b>Payments:</b> guests pay restaurants directly by UPI, cash or card. Money goes straight to the restaurant&apos;s own UPI ID, card machine or, for online payment from the table, the restaurant&apos;s own Razorpay account; Restropi creates the payment request and records whether it was paid. Restropi does not receive or hold the restaurant&apos;s money, and we never see card numbers, UPI PINs or bank passwords. Restaurants pay for their Restropi plan through Razorpay.
                 </p>
               </Sec>
 
@@ -103,8 +113,9 @@ export default function PrivacyPage() {
                   <li>To run the Restropi service: billing, sending orders to the kitchen, tables, QR ordering, stock, reports and staff access.</li>
                   <li>To sign people in securely and keep each restaurant&apos;s data separate.</li>
                   <li>To reply to demo and call-back requests, and to give support.</li>
-                  <li>To send service messages, for example a plan renewal reminder.</li>
-                  <li>To let a restaurant send offers on WhatsApp to guests who agreed to receive them. These messages are sent from the restaurant&apos;s own WhatsApp.</li>
+                  <li>To send service messages, for example a plan renewal reminder, and the daily and monthly reports the restaurant asked for by email.</li>
+                  <li>To let restaurant staff send a guest their bill or khata balance on WhatsApp.</li>
+                  <li>To let a restaurant send offers on WhatsApp to guests who agreed to receive them. These messages are sent from the restaurant&apos;s own WhatsApp number. Guests can reply STOP to stop offers.</li>
                   <li>To understand how the website and app are used so we can improve them, only with your consent where cookies are involved.</li>
                   <li>To meet our legal obligations, such as tax and accounting records, and to prevent fraud and misuse.</li>
                 </ul>
@@ -114,10 +125,12 @@ export default function PrivacyPage() {
               <Sec id="share" n={4} title="Who we share it with">
                 <p>We share data only with service providers that help us run Restropi, and only what they need:</p>
                 <ul>
-                  <li><b>Supabase</b>: secure database, sign-in and file storage.</li>
+                  <li><b>Supabase</b>: secure database, sign-in and file storage (stored in Mumbai, India).</li>
                   <li><b>Vercel</b>: website and app hosting, and privacy-friendly visit statistics (Vercel Web Analytics, which uses no cookies).</li>
                   <li><b>Google</b>: Google Analytics and Google Tag Manager on our website (only with your consent), and Google&apos;s AI service to read menu photos that a restaurant uploads.</li>
-                  <li><b>WhatsApp</b>: when you tap a WhatsApp button, the message opens in your own WhatsApp app and is sent by you.</li>
+                  <li><b>Razorpay</b>: Restropi plan payments, and online payments from the table into the restaurant&apos;s own Razorpay account.</li>
+                  <li><b>Resend</b>: sending emails, such as reports, data backups, sign-in codes and password resets.</li>
+                  <li><b>WhatsApp</b>: when you tap a WhatsApp button, the message opens in your own WhatsApp app and is sent by you. With the WhatsApp API (Pro plan), messages go through Meta&apos;s WhatsApp Business Platform from the restaurant&apos;s own number.</li>
                 </ul>
                 <p>
                   Some of these providers may store data on servers outside India. We may also share data when the law requires it, or to protect the rights and safety of our users and the public.
@@ -167,26 +180,32 @@ export default function PrivacyPage() {
                 </p>
               </Sec>
 
-              <Sec id="keep" n={6} title="How long we keep it">
+              <Sec id="where" n={6} title="Where it is stored">
+                <p>Restaurant data (orders, bills, khata, staff, expenses) is stored in a database in Mumbai, India, and the app&apos;s servers run in Mumbai. Some providers listed above (email, analytics, AI menu reading) may process data outside India.</p>
+              </Sec>
+
+              <Sec id="keep" n={7} title="How long we keep it">
                 <ul>
-                  <li>Account, restaurant, order and bill data: for as long as the restaurant&apos;s account is active, and then as long as tax and accounting law requires.</li>
+                  <li>Account, restaurant, order and bill data: for as long as the restaurant&apos;s account is active. If a plan ends, the data stays so the restaurant can renew or export it. When a restaurant asks us to delete its account, we delete its data within 30 days, except what tax and accounting law requires us to keep.</li>
+                  <li>Backups: each restaurant&apos;s data is backed up every night and each backup is kept for 30 days.</li>
                   <li>Demo and call-back requests: up to 24 months, unless you become a customer.</li>
                   <li>Analytics data: as set in our Google Analytics account, at most 14 months.</li>
                 </ul>
                 <p>A restaurant can download its data at any time from Settings → Export your data, and can ask us to delete its account.</p>
               </Sec>
 
-              <Sec id="safe" n={7} title="How we keep it safe">
+              <Sec id="safe" n={8} title="How we keep it safe">
                 <ul>
                   <li>All data travels over encrypted connections (HTTPS).</li>
                   <li>Each restaurant can see only its own data, and staff see only the outlets and screens the owner allows.</li>
+                  <li>Owners can turn on 2-step sign-in with an authenticator app.</li>
                   <li>Owner passwords are encrypted. Staff PINs are stored as secure codes and lock after repeated wrong attempts.</li>
                   <li>Payment confirmation, an activity log and password checks protect restaurants against mistakes and misuse.</li>
                 </ul>
                 <p>No system is perfectly secure. If we learn of a breach that affects your data, we will inform you and the authorities as the law requires.</p>
               </Sec>
 
-              <Sec id="rights" n={8} title="Your rights">
+              <Sec id="rights" n={9} title="Your rights">
                 <p>Under India&apos;s Digital Personal Data Protection Act, 2023 and other applicable law, you can:</p>
                 <ul>
                   <li>ask what personal data we hold about you and get a copy;</li>
@@ -198,15 +217,19 @@ export default function PrivacyPage() {
                 <p>To use any of these rights, write to <a href={`mailto:${EMAIL}`} className="font-semibold text-jade underline-offset-4 hover:underline">{EMAIL}</a>. If your request is about a restaurant&apos;s guest data, we will pass it to that restaurant and help them answer it.</p>
               </Sec>
 
-              <Sec id="children" n={9} title="Children">
+              <Sec id="children" n={10} title="Children">
                 <p>Restropi is meant for businesses and adults. We do not knowingly collect personal data from children under 18. If you believe a child has given us personal data, contact us and we will delete it.</p>
               </Sec>
 
-              <Sec id="changes" n={10} title="Changes to this policy">
+              <Sec id="changes" n={11} title="Changes to this policy">
                 <p>We may update this policy when our service or the law changes. The date at the top shows the latest version. If a change is important, we will tell restaurant owners inside the app or by email.</p>
               </Sec>
 
-              <Sec id="contact" n={11} title="Contact us">
+              <Sec id="grievance" n={12} title="Grievance officer">
+                <p>Under the Digital Personal Data Protection Act, 2023, our grievance officer is <b>Uddhav Jagtap</b>, Restropi, Kolhapur, Maharashtra. Write to <a href={`mailto:${EMAIL}`} className="font-semibold text-jade underline-offset-4 hover:underline">{EMAIL}</a> with &ldquo;Grievance&rdquo; in the subject. We acknowledge within 48 hours and resolve within 30 days.</p>
+              </Sec>
+
+              <Sec id="contact" n={13} title="Contact us">
                 <p>
                   For any question about privacy or this policy, write to <a href={`mailto:${EMAIL}`} className="font-semibold text-jade underline-offset-4 hover:underline">{EMAIL}</a>. We reply within 7 working days.
                 </p>
