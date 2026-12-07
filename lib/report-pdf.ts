@@ -10,6 +10,8 @@ const safe = (t: string) => english(t).replace(/[^\x20-\x7E]/g, "").replace(/\s+
 const W = 595.28;
 const H = 841.89;
 const M = 42;
+/** Two-column label / amount table */
+const KV = [{ label: "", x: M }, { label: "Amount", x: W - M }];
 const JADE = rgb(0.055, 0.478, 0.373);
 const INK = rgb(0.086, 0.125, 0.11);
 const MUTED = rgb(0.38, 0.42, 0.4);
@@ -199,13 +201,18 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     ]);
 
     w.section("Sales");
-    w.row("Paid bills", String(r.bills));
-    w.row("Average bill", rs(r.avgBill));
-    w.row("Sales without GST", rs(r.netSales));
-    w.row("GST in sales", rs(r.gst));
-    w.row("Discounts given", r.discounts ? `- ${rs(r.discounts)}` : rs(0));
-    if (r.cancelled) w.row("Cancelled orders", String(r.cancelled));
-    w.row("Total sales (with GST)", rs(r.sales), { bold: true });
+    w.table(
+      KV,
+      [
+        ["Paid bills", String(r.bills)],
+        ["Average bill", rs(r.avgBill)],
+        ["Sales without GST", rs(r.netSales)],
+        ["GST in sales", rs(r.gst)],
+        ...(r.cancelled ? [["Cancelled orders", String(r.cancelled)]] : []),
+        ["Discounts given (already taken off)", rs(r.discounts)],
+      ],
+      ["Total sales (with GST)", rs(r.sales)],
+    );
 
     w.section("Money received");
     const way: [string, keyof typeof r.methods][] = [["Cash", "cash"], ["UPI", "upi"], ["Card", "card"], ...(r.khataGiven ? ([["Khata", "khata"]] as [string, keyof typeof r.methods][]) : [])];
@@ -217,10 +224,17 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
 
     if (r.khataGiven || r.khataIn.total || r.khataDue) {
       w.section("Khata");
-      w.row("Put on khata today", rs(r.khataGiven));
-      w.row("Paid into khata today", rs(r.khataIn.total));
-      if (r.khataIn.total) w.note(`Cash ${rs(r.khataIn.cash)}, UPI ${rs(r.khataIn.upi)}, card ${rs(r.khataIn.card)}. Khata cash is in the drawer below.`);
-      if (r.khataDue !== undefined) w.row("Total due (all guests, now)", rs(r.khataDue), { bold: true, color: r.khataDue > 0 ? ROSE : JADE });
+      w.table(
+        KV,
+        [
+          ["Put on khata today (not paid yet)", rs(r.khataGiven)],
+          ["Paid into khata today - cash", rs(r.khataIn.cash)],
+          ["Paid into khata today - UPI", rs(r.khataIn.upi)],
+          ["Paid into khata today - card", rs(r.khataIn.card)],
+        ],
+        r.khataDue !== undefined ? ["Total due (all guests, now)", rs(r.khataDue)] : ["Paid into khata today", rs(r.khataIn.total)],
+      );
+      w.note("Khata paid in is old bills being paid, so it is not in today's sales. Khata cash is in the drawer below.");
     }
 
     w.section("Expenses of the day");
@@ -228,29 +242,32 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
     else w.note("No expenses added for this day.");
 
     w.section("Day's account");
-    w.row("Total sales (with GST)", rs(r.sales));
-    w.row("Daily expenses", `- ${rs(r.spent)}`);
-    w.row("Left after expenses", rs(r.left), { bold: true, color: r.left < 0 ? ROSE : JADE, size: 12 });
+    w.table(KV, [["Total sales (with GST)", rs(r.sales)], ["Daily expenses", `- ${rs(r.spent)}`]], ["Left after expenses", rs(r.left)]);
 
     w.section("Cash drawer");
-    w.row("Opening cash (morning)", r.opening ? rs(r.opening) : "Not added");
-    w.row("Cash from bills", `+ ${rs(r.cash)}`);
-    if (r.khataIn.cash) w.row("Khata paid in cash", `+ ${rs(r.khataIn.cash)}`);
-    w.row("Expenses paid in cash", `- ${rs(r.spentCash)}`);
-    w.row("Should be in the drawer", rs(r.drawer), { bold: true, color: r.drawer < 0 ? ROSE : JADE, size: 12 });
+    w.table(
+      KV,
+      [
+        ["Opening cash (morning)", r.opening ? rs(r.opening) : "Not added"],
+        ["Cash from bills", `+ ${rs(r.cash)}`],
+        ...(r.khataIn.cash ? [["Khata paid in cash", `+ ${rs(r.khataIn.cash)}`]] : []),
+        ["Expenses paid in cash", `- ${rs(r.spentCash)}`],
+      ],
+      ["Should be in the drawer", rs(r.drawer)],
+    );
     w.note("Opening cash is not sales or an expense: profit & loss does not change. Monthly expenses (salary, rent...) are in the monthly profit & loss.");
 
     if (r.topDishes.length) {
       w.section("Top dishes");
-      w.table([{ label: "Dish", x: M }, { label: "Plates", x: M + 300 }, { label: "Sales (without GST)", x: W - M }], r.topDishes.map((d) => [d.name, String(d.qty), rs(d.sales)]));
+      w.table([{ label: "Dish", x: M }, { label: "Plates", x: M + 300 }, { label: "Sales (without GST)", x: W - M }], r.topDishes.map((d) => [d.name, String(d.qty), rs(d.sales)]), ["Total (these dishes)", String(r.topDishes.reduce((a, d) => a + d.qty, 0)), rs(r.topDishes.reduce((a, d) => a + d.sales, 0))]);
     }
     if (r.categories.length) {
       w.section("Sales by category");
-      w.table([{ label: "Category", x: M }, { label: "Sales (without GST)", x: W - M }], r.categories.map((c) => [c.name, rs(c.sales)]));
+      w.table([{ label: "Category", x: M }, { label: "Sales (without GST)", x: W - M }], r.categories.map((c) => [c.name, rs(c.sales)]), ["Total", rs(r.categories.reduce((a, c) => a + c.sales, 0))]);
     }
     if (r.channels.length) {
       w.section("Where orders came from");
-      w.table([{ label: "From", x: M }, { label: "Paid bills", x: W - M }], r.channels.map((c) => [c.name, String(c.bills)]));
+      w.table([{ label: "From", x: M }, { label: "Paid bills", x: W - M }], r.channels.map((c) => [c.name, String(c.bills)]), ["Total", String(r.channels.reduce((a, c) => a + c.bills, 0))]);
     }
   });
   return w.doc.save();
@@ -268,17 +285,21 @@ export async function monthlyPdf(restaurant: string, reports: MonthlyReport[]): 
       { label: r.profit < 0 ? "Loss" : "Profit", value: rs(Math.abs(r.profit)), sub: r.margin !== null ? `${r.margin}% margin` : undefined, bad: r.profit < 0 },
     ]);
     w.section("Summary");
-    w.row("Paid bills", String(r.bills));
-    w.row("Sales (with GST)", rs(r.sales));
-    w.row("GST (goes to the government)", `- ${rs(r.gst)}`);
-    w.row("Sales without GST", rs(r.netSales), { bold: true });
-    w.row("Daily expenses", `- ${rs(r.daily)}`);
-    w.row("Monthly expenses", `- ${rs(r.monthly)}`);
-    w.row(r.profit < 0 ? "Loss" : "Profit", rs(Math.abs(r.profit)), { bold: true, size: 14, color: r.profit < 0 ? ROSE : JADE });
-    if (r.margin !== null) w.row("Margin (profit / sales without GST)", `${r.margin}%`);
+    w.table(
+      KV,
+      [
+        ["Paid bills", String(r.bills)],
+        ["Sales (with GST)", rs(r.sales)],
+        ["GST (goes to the government)", `- ${rs(r.gst)}`],
+        ["Sales without GST", rs(r.netSales)],
+        ["Daily expenses", `- ${rs(r.daily)}`],
+        ["Monthly expenses", `- ${rs(r.monthly)}`],
+        ...(r.margin !== null ? [["Margin (profit / sales without GST)", `${r.margin}%`]] : []),
+      ],
+      [r.profit < 0 ? "Loss" : "Profit", rs(Math.abs(r.profit))],
+    );
     w.section("Money received");
-    w.row("Cash", rs(r.cash));
-    w.row("Online (UPI + card)", rs(r.online));
+    w.table(KV, [["Cash", rs(r.cash)], ["Online (UPI + card)", rs(r.online)]], ["Total", rs(r.cash + r.online)]);
     if (r.byCategory.length) {
       w.section("Expenses by category");
       w.table([{ label: "Category", x: M }, { label: "Amount", x: W - M }], r.byCategory.map((c) => [c.category, rs(c.amount)]), ["Total", rs(r.expenses)]);
