@@ -5,6 +5,8 @@
 // Every store mirrors a Supabase table for this restaurant (rid), so all
 // phones and tablets see the same data live. A new restaurant starts empty.
 import { syncKhataBills } from "./khata";
+// every cloud list is created when the app starts, so all of them load from the server
+import "./expenses";
 import { useMemo } from "react";
 import { gstRate, setGstRate } from "./format";
 import { cloudConfigured, createStore, hydrateStores } from "./store";
