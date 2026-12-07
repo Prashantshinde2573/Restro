@@ -7,14 +7,16 @@ import { MonthPicker, ProfitLoss } from "@/components/profit-loss";
 import { monthKey } from "@/lib/expenses-math";
 import { useMemo, useState } from "react";
 import { Button, Group, Page, PageHeader, Segmented, inputCls } from "@/components/ui";
-import { TrendChart } from "@/components/charts";
+import { Donut, TrendChart } from "@/components/charts";
+import { khataByGuest } from "@/lib/report-extras";
 import { ReportTable, ReportTiles, type RRow } from "@/components/report-table";
 import { useCashFloats, useExpenses } from "@/lib/expenses";
-import { useKhataEntries } from "@/lib/khata";
+import { useKhataAccounts, useKhataAccounts as useKhataAccountsForGuests, useKhataEntries } from "@/lib/khata";
+import { useAttendance, usePayEntries, useStaffPay } from "@/lib/payroll";
 import { balances } from "@/lib/khata-math";
 import { openingFor } from "@/lib/expenses-math";
 import { useToast } from "@/components/toast";
-import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useFeature, useMenu } from "@/lib/live";
+import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useFeature, useMembers, useMenu } from "@/lib/live";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { DAY_MS, between, byCategory, byDay, byMethod, discountReport, inOutlet, live, paid, startOfDay, taxSplit, topDishes, totals } from "@/lib/stats";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
@@ -127,9 +129,20 @@ export default function ReportsPage() {
   const khataInSum = khataIn.reduce((a, e) => a + e.amount, 0);
   const khataInCash = khataIn.filter((e) => e.mode === "cash").reduce((a, e) => a + e.amount, 0);
   const khataDue = [...balances(khataAll).values()].reduce((a, b) => a + Math.max(0, b.due), 0);
+  const khataGuests = khataByGuest(useKhataAccountsForGuests(), khataAll, outlet.id, dayFrom, dayTo).filter((k) => k.given || k.paid || k.due);
   const floats = useCashFloats();
   const opening = days === 1 ? openingFor(floats, outlet.id, dayFrom) : 0;
   const drawer = opening + methods.cash + khataInCash - spentCash;
+  // Build a report: the extra sections, by plan and permission
+  const khataAccounts = useKhataAccounts();
+  const payrollFeature = useFeature("payroll");
+  const canPayroll = useCan("payroll");
+  const payrollOn = payrollFeature === "ok" && canPayroll;
+  const members = useMembers();
+  const pays = useStaffPay();
+  const attendance = useAttendance();
+  const payEntries = usePayEntries();
+  const allFloats = floats;
 
   // Excel files: every one starts with who / which dates, and carries Date + Day and CGST + SGST
   const dayName = (t: number) => new Date(t).toLocaleDateString("en-IN", { weekday: "long" });
@@ -341,6 +354,36 @@ export default function ReportsPage() {
           ]}
         />
 
+        {/* at a glance: where the money came from and what sold, with the values */}
+        {t.paidOrders > 0 && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Group title={L("Money received")}>
+              <Donut
+                centerLabel={L("Total")}
+                format={(n) => inr(n)}
+                parts={[
+                  { label: L("Cash"), value: methods.cash, color: "rgb(var(--jade))" },
+                  { label: L("UPI"), value: methods.upi, color: "rgb(var(--saffron))" },
+                  { label: L("Card"), value: methods.card, color: "rgb(var(--sky))" },
+                  { label: L("Khata"), value: methods.khata, color: "rgb(var(--rose))" },
+                ].filter((x) => x.value > 0)}
+              />
+            </Group>
+            <Group title={L("Sales by category")}>
+              <Donut
+                centerLabel={L("Total")}
+                format={(n) => inr(n)}
+                parts={(() => {
+                  const colors = ["rgb(var(--jade))", "rgb(var(--saffron))", "rgb(var(--sky))", "rgb(var(--rose))", "rgb(var(--jade-deep))"];
+                  const top5 = categories.slice(0, 5).map((c, i) => ({ label: c.label, value: c.value, color: colors[i] }));
+                  const rest = categories.slice(5).reduce((a, c) => a + c.value, 0);
+                  return rest > 0 ? [...top5, { label: L("Others"), value: rest, color: "rgb(var(--faint))" }] : top5;
+                })()}
+              />
+            </Group>
+          </div>
+        )}
+
         {orders.length === 0 && (
           <div className="rounded-group bg-surface px-5 py-10 text-center">
             <p className="text-[16px] font-semibold">{L("No orders in this period")}</p>
@@ -359,8 +402,8 @@ export default function ReportsPage() {
                 { cells: [L("Sales without GST"), inr(net)] },
                 { cells: [`CGST ${halfGstLabel()}`, inr(Math.round(t.gst / 2))] },
                 { cells: [`SGST ${halfGstLabel()}`, inr(t.gst - Math.round(t.gst / 2))] },
-                { cells: [L("Discounts given"), disc.total ? `− ${inr(disc.total)}` : inr(0)] },
                 { cells: [L("Total sales (with GST)"), inr(t.sales)], strong: true },
+                { cells: [L("Discounts given (already taken off the sales)"), inr(disc.total)], tone: "muted" },
                 ...(prevChange !== null ? [{ cells: [days === 1 ? L("vs the day before") : L("vs the {0} days before", days), `${prevChange >= 0 ? "▲" : "▼"} ${Math.abs(prevChange)}%`], tone: prevChange >= 0 ? ("good" as const) : ("bad" as const) }] : []),
               ]}
             />
@@ -383,6 +426,17 @@ export default function ReportsPage() {
                   { cells: [days === 1 ? L("Put on khata today") : L("Put on khata"), inr(methods.khata)] },
                   { cells: [days === 1 ? L("Paid into khata today") : L("Paid into khata"), inr(khataInSum)] },
                   { cells: [L("Total due (all guests, now)"), inr(khataDue)], strong: true, tone: khataDue > 0 ? "bad" : undefined },
+                ]}
+              />
+            )}
+            {khataOn && khataGuests.length > 0 && (
+              <ReportTable
+                title={L("Khata by guest")}
+                hint={L("Put on khata and paid in: this period. Due now: from all their bills and payments.")}
+                head={[L("Guest"), L("Put on"), L("Paid in"), L("Due now")]}
+                rows={[
+                  ...khataGuests.map((k) => ({ cells: [k.name, inr(k.given), inr(k.paid), inr(k.due)], tone: k.due > 0 ? ("bad" as const) : undefined })),
+                  { cells: [L("Total"), inr(khataGuests.reduce((a, k) => a + k.given, 0)), inr(khataGuests.reduce((a, k) => a + k.paid, 0)), inr(khataGuests.reduce((a, k) => a + Math.max(0, k.due), 0))], strong: true },
                 ]}
               />
             )}
@@ -493,6 +547,12 @@ export default function ReportsPage() {
         outletName={outlet.name}
         menu={menu}
         cats={cats}
+        extra={{
+          outletId: outlet.id,
+          ...(canPL ? { expenses: allExpenses, floats: allFloats } : {}),
+          ...(khataOn ? { khata: { accounts: khataAccounts, entries: khataAll } } : {}),
+          ...(payrollOn ? { payroll: { people: members.filter((m) => m.role !== "owner").map((m) => ({ id: m.id, name: m.name })), pays, attendance, entries: payEntries } } : {}),
+        }}
       />
     </>
   );

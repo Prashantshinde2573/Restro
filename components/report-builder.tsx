@@ -10,12 +10,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Sheet, inputCls } from "./ui";
 import { useToast } from "./toast";
 import { billOf, methodLabel, paymentsText } from "@/lib/live";
-import { DAY_MS, live, paidAmount, startOfDay, taxSplit, topDishes } from "@/lib/stats";
+import { DAY_MS, byMethod, live, paidAmount, startOfDay, taxSplit, topDishes } from "@/lib/stats";
 import { halfGstLabel, inr } from "@/lib/format";
-import type { Category, MenuItem, Order, PayMethod } from "@/lib/types";
+import type { CashFloat, Category, Expense, KhataAccount, KhataEntry, MenuItem, Order, PayMethod } from "@/lib/types";
+import type { Attendance, PayEntry, StaffPay } from "@/lib/payroll-math";
+import { daysBetween, drawerDays, expensesIn, isoDay, khataByGuest, monthsBetween, salaryRows } from "@/lib/report-extras";
+import { monthLabel } from "@/lib/payroll-math";
 
-export type SectionId = "summary" | "days" | "methods" | "gst" | "items" | "categories" | "staff" | "types" | "discounts" | "cancelled" | "bills";
-export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
+export type SectionId = "summary" | "days" | "methods" | "gst" | "items" | "categories" | "staff" | "types" | "discounts" | "cancelled" | "bills" | "expenses" | "drawer" | "khata" | "salary";
+type Need = "pl" | "khata" | "payroll";
+export const SECTIONS: { id: SectionId; label: string; hint: string; need?: Need }[] = [
   { id: "summary", label: "Summary", hint: "Sales, bills, average bill, GST" },
   { id: "days", label: "Sales by day", hint: "Date, day, bills, taxable, CGST, SGST, total" },
   { id: "methods", label: "Money received", hint: "Cash, UPI, card, khata" },
@@ -27,7 +31,20 @@ export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
   { id: "discounts", label: "Discounts given", hint: "Bills paid below the bill amount" },
   { id: "cancelled", label: "Cancelled orders", hint: "What was cancelled and its value" },
   { id: "bills", label: "All bills", hint: "Every bill, one line each" },
+  { id: "expenses", label: "Expenses", hint: "Every expense, and totals by category", need: "pl" },
+  { id: "drawer", label: "Cash drawer by day", hint: "Morning change, cash in and out, what should be in the drawer", need: "pl" },
+  { id: "khata", label: "Khata", hint: "Each guest: put on khata, paid, due now", need: "khata" },
+  { id: "salary", label: "Staff salary", hint: "Each person, each month: days, salary, advance, paid, due", need: "payroll" },
 ];
+
+/** Data for the sections beyond sales; a section shows only when its data is given (plan and permission). */
+export interface BuilderExtra {
+  outletId: string;
+  expenses?: Expense[];
+  floats?: CashFloat[];
+  khata?: { accounts: KhataAccount[]; entries: KhataEntry[] };
+  payroll?: { people: { id: string; name: string }[]; pays: StaffPay[]; attendance: Attendance[]; entries: PayEntry[] };
+}
 const DEFAULT: SectionId[] = ["summary", "days", "methods", "gst", "items", "categories"];
 const SAVE = "restropi.reportSections";
 
@@ -51,7 +68,14 @@ export function ReportBuilder({
   outletName,
   menu,
   cats,
+  extra,
+  only,
+  title,
 }: {
+  extra?: BuilderExtra;
+  /** show just these sections (e.g. the Khata screen's own report) */
+  only?: SectionId[];
+  title?: string;
   open: boolean;
   onClose: () => void;
   orders: Order[]; // already the date range and outlet
@@ -64,18 +88,22 @@ export function ReportBuilder({
   cats: Category[];
 }) {
   const toast = useToast();
-  const [sel, setSel] = useState<SectionId[]>(DEFAULT);
+  const allowed = (n?: Need) => !n || (n === "pl" ? !!extra?.expenses : n === "khata" ? !!extra?.khata : !!extra?.payroll);
+  const sections = SECTIONS.filter((x) => allowed(x.need) && (!only || only.includes(x.id)));
+  const [sel0, setSel] = useState<SectionId[]>(only ?? DEFAULT);
+  const sel = only ? sections.map((x) => x.id) : sel0.filter((id) => sections.some((x) => x.id === id));
   const [method, setMethod] = useState<"all" | PayMethod>("all");
   const [kind, setKind] = useState<"all" | "dine-in" | "takeaway" | "delivery" | "qr">("all");
   const [staff, setStaff] = useState("all");
   useEffect(() => {
+    if (only) return;
     try {
       const raw = localStorage.getItem(SAVE);
       if (raw) setSel((JSON.parse(raw) as SectionId[]).filter((x) => SECTIONS.some((s) => s.id === x)));
     } catch {}
-  }, []);
+  }, [only]);
   const toggle = (id: SectionId) => {
-    const next = sel.includes(id) ? sel.filter((x) => x !== id) : SECTIONS.map((s) => s.id).filter((x) => x === id || sel.includes(x));
+    const next = sel0.includes(id) ? sel0.filter((x) => x !== id) : SECTIONS.map((s) => s.id).filter((x) => x === id || sel0.includes(x));
     setSel(next);
     try {
       localStorage.setItem(SAVE, JSON.stringify(next));
@@ -116,8 +144,8 @@ export function ReportBuilder({
       const sp = l.map(taxSplit);
       return { d0, bills: l.length, taxable: r2(sp.reduce((s, x) => s + x.taxable, 0)), cgst: r2(sp.reduce((s, x) => s + x.cgst, 0)), sgst: r2(sp.reduce((s, x) => s + x.sgst, 0)), total: r2(sp.reduce((s, x) => s + x.total, 0)) };
     });
-    const methods: Record<PayMethod, number> = { upi: 0, cash: 0, card: 0, khata: 0 };
-    paidList.forEach((o) => (o.payments ?? []).forEach((p) => (methods[p.method] += p.amount)));
+    // same rule as everywhere else: a bill without recorded payments counts as its method (or cash)
+    const methods: Record<PayMethod, number> = byMethod(paidList);
     const catOf = new Map(menu.map((m) => [m.id, m.categoryId]));
     const catName = (id?: string) => cats.find((c) => c.id === id)?.name || "Other";
     const items = topDishes(paidList, 10000).map((d) => ({ ...d, cat: catName(catOf.get(d.id)) }));
@@ -156,6 +184,22 @@ export function ReportBuilder({
     return { paidList, sales, gst, taxable, cgst, sgst, dayRows, methods, items, categories, staffRows, types, discounts, cancelled, open, avg: paidList.length ? Math.round(sales / paidList.length) : 0 };
   }, [list, from, end, menu, cats]);
 
+  // ---------- the extra sections ----------
+  const ex = useMemo(() => {
+    const f = isoDay(from), t = isoDay(end);
+    const days = daysBetween(f, t);
+    const outletId = extra?.outletId ?? "";
+    return {
+      days,
+      exp: extra?.expenses ? expensesIn(extra.expenses, outletId, f, t) : null,
+      drawer: extra?.expenses ? drawerDays(data.paidList, extra.expenses, extra.floats ?? [], extra.khata?.entries ?? [], outletId, days) : [],
+      khata: extra?.khata ? khataByGuest(extra.khata.accounts, extra.khata.entries, outletId, f, t) : [],
+      salary: extra?.payroll ? salaryRows(extra.payroll.people, extra.payroll.pays, extra.payroll.attendance, extra.payroll.entries, monthsBetween(f, t)) : [],
+    };
+  }, [extra, from, end, data.paidList]);
+  const MODE: Record<string, string> = { cash: "Cash", upi: "UPI", card: "Card", bank: "Bank" };
+  const sum = <T,>(l: T[], f: (x: T) => number) => Math.round(l.reduce((a, x) => a + f(x), 0) * 100) / 100;
+
   // ---------- PDF ----------
   const pdf = () => {
     const w = window.open("", "_blank");
@@ -168,8 +212,6 @@ export function ReportBuilder({
       }</tbody>${foot ? `<tfoot><tr>${foot.map((c, i) => `<td class="${i >= numFrom ? "n" : ""}">${typeof c === "string" ? c : esc(c)}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
     const sec = (title: string, body: string) => `<section><h2>${esc(title)}</h2>${body}</section>`;
     const mt = data.methods.upi + data.methods.cash + data.methods.card + data.methods.khata;
-    const bar = (v: number, max: number) => `<span class="bar"><i style="width:${max ? Math.max(2, (v / max) * 100) : 0}%"></i></span>`;
-    const maxDay = Math.max(0, ...data.dayRows.map((d) => d.total));
     const parts: string[] = [];
     if (has("summary"))
       parts.push(`<div class="kpis">
@@ -184,9 +226,9 @@ export function ReportBuilder({
         sec(
           "Sales by day",
           table(
-            ["Date", "Day", "Bills", "Taxable", `CGST ${halfGstLabel()}`, `SGST ${halfGstLabel()}`, "Total", ""],
-            data.dayRows.map((d) => [dateText(d.d0), dayName(d.d0), d.bills, money(d.taxable), money(d.cgst), money(d.sgst), `<b>${money(d.total)}</b>`, bar(d.total, maxDay)]),
-            ["<b>Total</b>", "", data.paidList.length, money(data.taxable), money(data.cgst), money(data.sgst), `<b>${money(data.sales)}</b>`, ""],
+            ["Date", "Day", "Bills", "Taxable", `CGST ${halfGstLabel()}`, `SGST ${halfGstLabel()}`, "Total"],
+            data.dayRows.map((d) => [dateText(d.d0), dayName(d.d0), d.bills, money(d.taxable), money(d.cgst), money(d.sgst), `<b>${money(d.total)}</b>`]),
+            ["<b>Total</b>", "", data.paidList.length, money(data.taxable), money(data.cgst), money(data.sgst), `<b>${money(data.sales)}</b>`],
             2,
           ),
         ),
@@ -211,10 +253,10 @@ export function ReportBuilder({
           table(["", "Amount"], [["Taxable value", money(data.taxable)], [`CGST ${halfGstLabel()}`, money(data.cgst)], [`SGST ${halfGstLabel()}`, money(data.sgst)], ["Total GST", money(data.gst)]], ["<b>Total with GST</b>", `<b>${money(data.sales)}</b>`]),
         ),
       );
-    if (has("items")) parts.push(sec("Item-wise sales", table(["Dish", "Category", "Qty", "Sales (before GST)"], data.items.map((d) => [esc(d.name), esc(d.cat), d.qty, money(d.sales)]), undefined, 2)));
-    if (has("categories")) parts.push(sec("Sales by category", table(["Category", "Qty", "Sales (before GST)"], data.categories.map((c) => [esc(c.name), c.qty, money(c.sales)]))));
-    if (has("staff")) parts.push(sec("Staff-wise sales", table(["Person", "Bills", "Sales"], data.staffRows.map((s) => [esc(s.name), s.bills, money(s.sales)]))));
-    if (has("types")) parts.push(sec("Where orders came from", table(["Type", "Bills", "Sales"], data.types.map((t) => [esc(t.name), t.bills, money(t.sales)]))));
+    if (has("items")) parts.push(sec("Item-wise sales", table(["Dish", "Category", "Qty", "Sales (before GST)"], data.items.map((d) => [esc(d.name), esc(d.cat), d.qty, money(d.sales)]), ["<b>Total</b>", "", sum(data.items, (d) => d.qty), `<b>${money(sum(data.items, (d) => d.sales))}</b>`], 2)));
+    if (has("categories")) parts.push(sec("Sales by category", table(["Category", "Qty", "Sales (before GST)"], data.categories.map((c) => [esc(c.name), c.qty, money(c.sales)]), ["<b>Total</b>", sum(data.categories, (c) => c.qty), `<b>${money(sum(data.categories, (c) => c.sales))}</b>`])));
+    if (has("staff")) parts.push(sec("Staff-wise sales", table(["Person", "Bills", "Sales"], data.staffRows.map((s) => [esc(s.name), s.bills, money(s.sales)]), ["<b>Total</b>", sum(data.staffRows, (x) => x.bills), `<b>${money(sum(data.staffRows, (x) => x.sales))}</b>`])));
+    if (has("types")) parts.push(sec("Where orders came from", table(["Type", "Bills", "Sales"], data.types.map((t) => [esc(t.name), t.bills, money(t.sales)]), ["<b>Total</b>", sum(data.types, (x) => x.bills), `<b>${money(sum(data.types, (x) => x.sales))}</b>`])));
     if (has("discounts"))
       parts.push(
         sec(
@@ -242,6 +284,57 @@ export function ReportBuilder({
             ["<b>Total</b>", "", "", "", "", "", `<b>${money(data.sales)}</b>`],
             6,
           ),
+        ),
+      );
+    const dmy = (d: string) => `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`;
+    if (has("expenses") && ex.exp)
+      parts.push(
+        sec(
+          "Expenses",
+          table(
+            ["Date", "Type", "What for", "Paid by", "Note", "Added by", "Amount"],
+            ex.exp.rows.map((e) => [e.kind === "daily" ? dmy(e.date!) : esc(monthLabel(e.month)), e.kind === "daily" ? "Daily" : "Monthly", esc(e.category), MODE[e.mode] ?? esc(e.mode), esc(e.note ?? ""), esc(e.by), money(e.amount)]),
+            ["<b>Total</b>", "", "", "", "", "", `<b>${money(ex.exp.total)}</b>`],
+            6,
+          ) +
+            `<div style="height:10px"></div>` +
+            table(["By category", "Amount"], ex.exp.byCategory.map((c) => [esc(c.category), money(c.amount)]), ["<b>Total</b>", `<b>${money(ex.exp.total)}</b>`]),
+        ),
+      );
+    if (has("drawer") && ex.drawer.length)
+      parts.push(
+        sec(
+          "Cash drawer by day",
+          table(
+            ["Date", "Morning change", "+ Cash from bills", "+ Khata cash", "− Cash expenses", "Should be in drawer"],
+            ex.drawer.map((d) => [dmy(d.day), money(d.opening), money(d.cashBills), money(d.khataCash), money(d.cashSpent), `<b>${money(d.drawer)}</b>`]),
+            undefined,
+            1,
+          ) + `<p class="note">Each day on its own: the morning change is what was put in the drawer that morning. Khata cash is money paid into khata in cash; it is not sales.</p>`,
+        ),
+      );
+    if (has("khata") && extra?.khata)
+      parts.push(
+        sec(
+          "Khata",
+          table(
+            ["Guest", "Mobile", "Put on khata", "Paid in", "Due now"],
+            ex.khata.map((k) => [esc(k.name) + (k.closed ? " (closed)" : ""), esc(k.phone), money(k.given), money(k.paid), `<b>${money(k.due)}</b>`]),
+            ["<b>Total</b>", "", `<b>${money(sum(ex.khata, (k) => k.given))}</b>`, `<b>${money(sum(ex.khata, (k) => k.paid))}</b>`, `<b>${money(sum(ex.khata, (k) => Math.max(0, k.due)))}</b>`],
+            2,
+          ) + `<p class="note">Put on khata and Paid in are for this period. Due now is what each guest owes today, from all their bills and payments.</p>`,
+        ),
+      );
+    if (has("salary") && extra?.payroll)
+      parts.push(
+        sec(
+          "Staff salary",
+          table(
+            ["Month", "Person", "Days worked", "Salary", "OT + bonus", "Fine + advance", "To pay", "Paid", "Due"],
+            ex.salary.map((r) => [esc(monthLabel(r.month)) + (r.inProgress ? " (so far)" : ""), esc(r.name), r.worked, money(r.base), money(r.ot + r.bonus), money(r.fine + r.advance), money(r.net), money(r.paid), `<b>${money(r.due)}</b>`]),
+            ["<b>Total</b>", "", "", money(sum(ex.salary, (r) => r.base)), money(sum(ex.salary, (r) => r.ot + r.bonus)), money(sum(ex.salary, (r) => r.fine + r.advance)), money(sum(ex.salary, (r) => r.net)), money(sum(ex.salary, (r) => r.paid)), `<b>${money(sum(ex.salary, (r) => r.due))}</b>`],
+            2,
+          ) + `<p class="note">Salary is for whole months. To pay = salary + overtime + bonus − fine − advance. Due = to pay − already paid.</p>`,
         ),
       );
     const logo = `${window.location.origin}/brand/restropi-logo-dark.png`;
@@ -279,7 +372,7 @@ export function ReportBuilder({
       <header>
         <div>
           <h1>${esc(business || "Your restaurant")}</h1>
-          <div class="sub">${esc(outletName)} · Sales report</div>
+          <div class="sub">${esc(outletName)} · Report</div>
           <div class="period">${esc(rangeText)}</div>
           ${filterText ? `<div class="filters">Filtered: ${esc(filterText)}</div>` : ""}
         </div>
@@ -299,7 +392,7 @@ export function ReportBuilder({
     const add = (title: string, head: string[], body: XCell[][]) => rows.push([title], head, ...body, []);
     if (has("summary")) add("Summary", ["", "Value"], [["Sales with GST (Rs)", data.sales], ["Paid bills", data.paidList.length], ["Average bill (Rs)", data.avg], ["GST collected (Rs)", data.gst]]);
     if (has("days")) add("Sales by day", ["Date", "Day", "Bills", "Taxable (Rs)", `CGST ${halfGstLabel()} (Rs)`, `SGST ${halfGstLabel()} (Rs)`, "Total (Rs)"], [...data.dayRows.map((d) => [asDate(d.d0), dayName(d.d0), d.bills, d.taxable, d.cgst, d.sgst, d.total]), ["Total", "", data.paidList.length, data.taxable, data.cgst, data.sgst, data.sales]]);
-    if (has("methods")) add("How guests paid", ["Method", "Amount (Rs)"], (["upi", "cash", "card", "khata"] as const).filter((m) => m !== "khata" || data.methods.khata > 0).map((m) => [methodLabel[m], data.methods[m]]));
+    if (has("methods")) add("Money received", ["Method", "Bills", "Amount (Rs)"], [...(["cash", "upi", "card", "khata"] as const).filter((m) => m !== "khata" || data.methods.khata > 0).map((m) => [methodLabel[m], data.paidList.filter((o) => (o.payments?.length ? o.payments.some((p) => p.method === m) : (o.payment ?? "cash") === m)).length, data.methods[m]] as XCell[]), ["Total", data.paidList.length, data.methods.cash + data.methods.upi + data.methods.card + data.methods.khata]]);
     if (has("gst")) add("GST summary", ["", "Amount (Rs)"], [["Taxable value", data.taxable], [`CGST ${halfGstLabel()}`, data.cgst], [`SGST ${halfGstLabel()}`, data.sgst], ["Total GST", data.gst], ["Total with GST", data.sales]]);
     if (has("items")) add("Item-wise sales", ["Dish", "Category", "Qty", "Sales before GST (Rs)"], data.items.map((d) => [d.name, d.cat, d.qty, d.sales]));
     if (has("categories")) add("Sales by category", ["Category", "Qty", "Sales before GST (Rs)"], data.categories.map((c) => [c.name, c.qty, c.sales]));
@@ -308,7 +401,14 @@ export function ReportBuilder({
     if (has("discounts")) add("Discounts given", ["Bill", "Date", "Staff", "For", "Bill amount (Rs)", "Paid (Rs)", "Discount (Rs)"], data.discounts.map((x) => [x.o.number, asDate(new Date(x.o.createdAt).getTime()), x.o.staff, x.why, x.bill, x.paid, x.off]));
     if (has("cancelled")) add("Cancelled orders", ["Order", "Date", "Where", "Items", "Value (Rs)"], data.cancelled.map((o) => [o.number, asDate(new Date(o.createdAt).getTime()), o.tableName ?? typeLabel(o), o.lines.map((l) => `${l.qty} x ${l.name}`).join("; "), billOf(o)]));
     if (has("bills")) add("All bills", ["Bill", "Date", "Time", "Where", "Staff", "Paid by", "Total (Rs)"], data.paidList.map((o) => { const t = new Date(o.createdAt); return [o.number, asDate(t.getTime()), t.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), o.tableName ?? typeLabel(o), o.staff, paymentsText(o.payments).replace(/₹/g, "Rs "), paidAmount(o)]; }));
-    const blob = xlsxBlob([{ name: "Sales report", rows }]);
+    if (has("expenses") && ex.exp) {
+      add("Expenses", ["Date / month", "Type", "What for", "Paid by", "Note", "Added by", "Amount (Rs)"], [...ex.exp.rows.map((e) => [e.kind === "daily" ? e.date! : e.month, e.kind === "daily" ? "Daily" : "Monthly", e.category, MODE[e.mode] ?? e.mode, e.note ?? "", e.by, e.amount] as XCell[]), ["Total", "", "", "", "", "", ex.exp.total]]);
+      add("Expenses by category", ["Category", "Amount (Rs)"], [...ex.exp.byCategory.map((c) => [c.category, c.amount] as XCell[]), ["Total", ex.exp.total]]);
+    }
+    if (has("drawer") && ex.drawer.length) add("Cash drawer by day", ["Date", "Morning change (Rs)", "Cash from bills (Rs)", "Khata cash (Rs)", "Cash expenses (Rs)", "Should be in drawer (Rs)"], ex.drawer.map((d) => [d.day, d.opening, d.cashBills, d.khataCash, d.cashSpent, d.drawer]));
+    if (has("khata") && extra?.khata) add("Khata", ["Guest", "Mobile", "Put on khata (Rs)", "Paid in (Rs)", "Due now (Rs)"], [...ex.khata.map((k) => [k.name, k.phone, k.given, k.paid, k.due] as XCell[]), ["Total", "", sum(ex.khata, (k) => k.given), sum(ex.khata, (k) => k.paid), sum(ex.khata, (k) => Math.max(0, k.due))]]);
+    if (has("salary") && extra?.payroll) add("Staff salary", ["Month", "Person", "Days worked", "Salary (Rs)", "Overtime (Rs)", "Bonus (Rs)", "Fine (Rs)", "Advance (Rs)", "To pay (Rs)", "Paid (Rs)", "Due (Rs)"], [...ex.salary.map((r) => [r.month, r.name, r.worked, r.base, r.ot, r.bonus, r.fine, r.advance, r.net, r.paid, r.due] as XCell[]), ["Total", "", "", sum(ex.salary, (r) => r.base), sum(ex.salary, (r) => r.ot), sum(ex.salary, (r) => r.bonus), sum(ex.salary, (r) => r.fine), sum(ex.salary, (r) => r.advance), sum(ex.salary, (r) => r.net), sum(ex.salary, (r) => r.paid), sum(ex.salary, (r) => r.due)]]);
+    const blob = xlsxBlob([{ name: "Report", rows }]);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -321,7 +421,7 @@ export function ReportBuilder({
     <Sheet
       open={open}
       onClose={onClose}
-      title={L("Build a report")}
+      title={title ?? L("Build a report")}
       wide
       footer={
         <div className="grid grid-cols-2 gap-2">
@@ -331,11 +431,12 @@ export function ReportBuilder({
       }
     >
       <div className="space-y-5">
-        <p className="text-[14px] text-muted">{rangeText}{outletName ? ` · ${outletName}` : ""} · {data.paidList.length} {L("paid bill")}{data.paidList.length === 1 ? "" : "s"} · {inr(Math.round(data.sales))}</p>
+        <p className="text-[14px] text-muted">{rangeText}{outletName ? ` · ${outletName}` : ""}{only ? "" : ` · ${data.paidList.length} ${L("paid bill")}${data.paidList.length === 1 ? "" : "s"} · ${inr(Math.round(data.sales))}`}</p>
+        {!only && (
         <div>
           <div className="mb-2 text-[13px] font-semibold text-muted">{L("What goes in the report")}</div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {SECTIONS.map((s) => {
+            {sections.map((s) => {
               const on = sel.includes(s.id);
               return (
                 <button key={s.id} onClick={() => toggle(s.id)} className={clsx("flex items-start gap-3 rounded-[14px] px-3 py-2.5 text-left transition", on ? "bg-jade-soft ring-1 ring-jade/40" : "bg-surface hover:bg-sunken")}>
@@ -349,10 +450,12 @@ export function ReportBuilder({
             })}
           </div>
           <div className="mt-2 flex gap-3 text-[13px] font-semibold">
-            <button className="text-jade" onClick={() => { setSel(SECTIONS.map((s) => s.id)); try { localStorage.setItem(SAVE, JSON.stringify(SECTIONS.map((s) => s.id))); } catch {} }}>{L("Select all")}</button>
+            <button className="text-jade" onClick={() => { setSel(sections.map((s) => s.id)); try { localStorage.setItem(SAVE, JSON.stringify(sections.map((s) => s.id))); } catch {} }}>{L("Select all")}</button>
             <button className="text-muted" onClick={() => { setSel(DEFAULT); try { localStorage.setItem(SAVE, JSON.stringify(DEFAULT)); } catch {} }}>{L("Reset")}</button>
           </div>
         </div>
+        )}
+        {!only && (
         <div>
           <div className="mb-2 text-[13px] font-semibold text-muted">{L("Only include")}</div>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -361,6 +464,7 @@ export function ReportBuilder({
               <option value="upi">{L("UPI")}</option>
               <option value="cash">{L("Cash")}</option>
               <option value="card">{L("Card")}</option>
+              {extra?.khata && <option value="khata">{L("Khata")}</option>}
             </select>
             <select aria-label={L("Order type")} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={clsx(inputCls, "!h-11 !text-[14px]")}>
               <option value="all">{L("Every order type")}</option>
@@ -377,6 +481,7 @@ export function ReportBuilder({
             </select>
           </div>
         </div>
+        )}
         <p className="text-[12.5px] text-faint">{L("PDF opens a print-ready page: choose “Save as PDF”. On a phone, share the saved file on WhatsApp.")}</p>
       </div>
     </Sheet>

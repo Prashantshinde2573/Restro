@@ -3,7 +3,8 @@
 // Khata: regular guests who pay later. See who owes what, take money in, and send each guest
 // their day's khata on WhatsApp.
 import clsx from "clsx";
-import { MessageCircle, Plus, Search, Trash2 } from "lucide-react";
+import { FileText, MessageCircle, Plus, Search, Trash2 } from "lucide-react";
+import { ReportBuilder } from "@/components/report-builder";
 import { useMemo, useState } from "react";
 import { L, dateLocale } from "@/lib/i18n";
 import { inr } from "@/lib/format";
@@ -28,8 +29,10 @@ export default function KhataPage() {
   const me = useMe();
   const account = useAccount();
   const canCharge = useCan("charge");
-  const accounts = useKhataAccounts().filter((a) => a.outletId === outlet.id);
-  const entries = useKhataEntries().filter((e) => e.outletId === outlet.id);
+  const khataAccountsAll = useKhataAccounts();
+  const khataEntriesAll = useKhataEntries();
+  const accounts = khataAccountsAll.filter((a) => a.outletId === outlet.id);
+  const entries = khataEntriesAll.filter((e) => e.outletId === outlet.id);
   const bal = useMemo(() => balances(entries), [entries]);
   const today = khataDay();
   const by = me?.name ?? "Owner";
@@ -42,6 +45,20 @@ export default function KhataPage() {
   const [todayOpen, setTodayOpen] = useState(false);
   const [sent, setSent] = useState<string[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
+  const [repPick, setRepPick] = useState(false);
+  const [rep, setRep] = useState<null | { from: number; end: number; text: string }>(null);
+  const pickRange = (k: "month" | "last" | "all") => {
+    const n = new Date();
+    const m0 = new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+    const l0 = new Date(n.getFullYear(), n.getMonth() - 1, 1).getTime();
+    const first = Math.min(Date.now(), ...entries.map((e) => new Date(e.at).getTime()));
+    const r =
+      k === "month" ? { from: m0, end: Date.now(), text: new Date(m0).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) }
+      : k === "last" ? { from: l0, end: m0 - 1, text: new Date(l0).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) }
+      : { from: first, end: Date.now(), text: "All time" };
+    setRepPick(false);
+    setRep(r);
+  };
 
   const dueOf = (id: string) => bal.get(id)?.due ?? 0;
   const term = q.trim().toLowerCase();
@@ -82,7 +99,12 @@ export default function KhataPage() {
       <PageHeader
         title={L("Khata")}
         subtitle={outlet.name}
-        actions={canCharge && <Button size="sm" onClick={() => setEdit({ name: "", phone: "", note: "" })}><Plus size={16} /> {L("New khata")}</Button>}
+        actions={
+          <div className="flex gap-2">
+            <Button size="sm" variant="tinted" onClick={() => setRepPick(true)}><FileText size={16} /> {L("Report")}</Button>
+            {canCharge && <Button size="sm" onClick={() => setEdit({ name: "", phone: "", note: "" })}><Plus size={16} /> {L("New khata")}</Button>}
+          </div>
+        }
       >
         <div className="flex items-center gap-2">
           <Segmented value={showClosed ? "closed" : "open"} onChange={(v) => setShowClosed(v === "closed")} options={[{ value: "open", label: "Active" }, { value: "closed", label: "Closed" }]} />
@@ -264,6 +286,33 @@ export default function KhataPage() {
           </div>
         )}
       </Sheet>
+
+      {/* khata report: pick the period, then PDF or Excel */}
+      <Sheet open={repPick} onClose={() => setRepPick(false)} title={L("Khata report")}>
+        <div className="space-y-2">
+          <p className="pb-1 text-[13.5px] text-muted">{L("Each guest: put on khata and paid in that period, and what they owe now.")}</p>
+          {([["month", L("This month")], ["last", L("Last month")], ["all", L("All time")]] as const).map(([k, l]) => (
+            <Button key={k} variant="tinted" className="w-full" onClick={() => pickRange(k)}>{l}</Button>
+          ))}
+        </div>
+      </Sheet>
+      {rep && (
+        <ReportBuilder
+          open
+          onClose={() => setRep(null)}
+          orders={[]}
+          from={rep.from}
+          end={rep.end}
+          rangeText={rep.text}
+          business={account.name}
+          outletName={outlet.name}
+          menu={[]}
+          cats={[]}
+          only={["khata"]}
+          title={L("Khata report")}
+          extra={{ outletId: outlet.id, khata: { accounts: khataAccountsAll, entries: khataEntriesAll } }}
+        />
+      )}
 
       {/* today's WhatsApp messages */}
       <Sheet open={todayOpen} onClose={() => setTodayOpen(false)} title={L("Today's khata on WhatsApp")}>
