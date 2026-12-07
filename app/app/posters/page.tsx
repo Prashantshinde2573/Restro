@@ -14,7 +14,7 @@ import { couponIsPrivate, couponLabel, useCoupons, useMe } from "@/lib/live";
 import { isOwner } from "@/lib/access";
 import { markPosterDownloaded, myPosters, savePosterOffer } from "@/lib/cloud";
 import { OFFER_MAX, REMIND_BEFORE_CLEAR_DAYS, addDays, todayIN, type OwnerPoster, type OwnerPosters, type PosterOffer } from "@/lib/posters";
-import { drawPoster, posterBlob, sharePoster, downloadPoster, OFFER_PLACES, POSTER_STYLES, type OfferPlace, type PosterStyle } from "@/lib/poster-canvas";
+import { drawPoster, posterBlob, sharePoster, downloadPoster, OFFER_PLACES, POSTER_STYLES, TEXT_COLOURS, type OfferPlace, type PosterStyle } from "@/lib/poster-canvas";
 import type { Coupon } from "@/lib/types";
 import { setPosterCount } from "@/components/poster-notices";
 
@@ -118,14 +118,23 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
   // the look of the name strip, remembered on this device for every poster
   const [style, setStyleState] = useState<PosterStyle>("classic");
   const [offerAt, setOfferAtState] = useState<OfferPlace>("bottom");
+  const [textColor, setTextColorState] = useState("#FFFFFF");
   useEffect(() => {
     try {
       const v = localStorage.getItem("restropi.posterStyle");
-      if (v === "royal" || v === "classic") setStyleState(v);
+      if (v === "royal" || v === "classic" || v === "simple") setStyleState(v);
+      const t = localStorage.getItem("restropi.posterText");
+      if (t && /^#[0-9a-f]{6}$/i.test(t)) setTextColorState(t);
       const o = localStorage.getItem("restropi.posterOffer");
       if (o === "bottom" || o === "corner") setOfferAtState(o);
     } catch {}
   }, []);
+  const setTextColor = (v: string) => {
+    setTextColorState(v);
+    try {
+      localStorage.setItem("restropi.posterText", v);
+    } catch {}
+  };
   const setOfferAt = (v: OfferPlace) => {
     setOfferAtState(v);
     try {
@@ -139,7 +148,7 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
     } catch {}
   };
   const design = size === "status" && p.status ? p.status : p.post!;
-  const input = useMemo(() => ({ design, details: data.details, offer: p.offer, greeting: p.greeting, style, offerAt }), [design, data.details, p.offer, p.greeting, style, offerAt]);
+  const input = useMemo(() => ({ design, details: data.details, offer: p.offer, greeting: p.greeting, style, offerAt, textColor }), [design, data.details, p.offer, p.greeting, style, offerAt, textColor]);
 
   useEffect(() => {
     let live = true;
@@ -189,6 +198,25 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
           <span className="text-[13px] font-semibold text-muted">{L("Name style")}</span>
           <Segmented value={style} onChange={setStyle} options={POSTER_STYLES.map((o) => ({ value: o.value, label: L(o.label) }))} />
         </div>
+        {style === "simple" && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-muted">{L("Text colour")}</span>
+            <div className="flex items-center gap-1.5">
+              {TEXT_COLOURS.map((col) => (
+                <button
+                  key={col}
+                  onClick={() => setTextColor(col)}
+                  aria-label={col}
+                  className={`h-8 w-8 rounded-full ring-1 ring-line ${textColor.toLowerCase() === col.toLowerCase() ? "outline outline-2 outline-offset-2 outline-jade" : ""}`}
+                  style={{ background: col }}
+                />
+              ))}
+              <label className={`relative h-8 w-8 cursor-pointer overflow-hidden rounded-full ring-1 ring-line ${TEXT_COLOURS.some((x) => x.toLowerCase() === textColor.toLowerCase()) ? "" : "outline outline-2 outline-offset-2 outline-jade"}`} style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label={L("Other colour")}>
+                <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+              </label>
+            </div>
+          </div>
+        )}
         {p.offer && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-semibold text-muted">{L("Offer place")}</span>

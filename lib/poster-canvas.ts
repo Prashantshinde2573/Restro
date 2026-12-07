@@ -8,15 +8,18 @@ import type { PosterDetails, PosterOffer } from "./posters";
 const FONT = '"Instrument Sans Variable", "Instrument Sans Fallback", "Noto Sans Devanagari", system-ui, sans-serif';
 
 /** How the restaurant's details sit on the design. */
-export type PosterStyle = "classic" | "royal";
+export type PosterStyle = "classic" | "royal" | "simple";
 export type OfferPlace = "bottom" | "corner";
 export const OFFER_PLACES: { value: OfferPlace; label: string }[] = [
   { value: "bottom", label: "Above name" },
   { value: "corner", label: "Corner" },
 ];
+/** Text colours offered for the Simple style (any other can be picked too). */
+export const TEXT_COLOURS = ["#FFFFFF", "#FFF3D6", "#E8C27A", "#111111", "#7A1020"];
 export const POSTER_STYLES: { value: PosterStyle; label: string }[] = [
   { value: "classic", label: "Classic" },
   { value: "royal", label: "Royal" },
+  { value: "simple", label: "Simple" },
 ];
 
 // lucide icons (24×24), drawn as lines
@@ -221,6 +224,8 @@ export interface ComposeInput {
   style?: PosterStyle;
   /** where the offer goes: above the name (default) or on a sash across the top-right corner */
   offerAt?: OfferPlace;
+  /** text colour for the Simple style */
+  textColor?: string;
 }
 
 /** The logo in a circle (cut-outs whole on white, photos cropped), with a ring. */
@@ -347,6 +352,63 @@ function drawCornerOffer(c: CanvasRenderingContext2D, text: string, W: number, H
   c.restore();
 }
 
+/** Simple: no band, no colour behind. The name on top in capitals with wide letter spacing, the
+ *  address and phone at the bottom, all in one chosen colour with a soft shadow so it reads. */
+function drawSimple(c: CanvasRenderingContext2D, W: number, H: number, u: number, d: PosterDetails, color: string, offer?: PosterOffer | null, greeting?: string, cornerTaken = false) {
+  const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : "#FFFFFF";
+  const rgb: RGB = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+  const light = lum(rgb) > 0.5;
+  const shadow = () => {
+    c.shadowColor = light ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.35)";
+    c.shadowBlur = 14 * u;
+    c.shadowOffsetY = light ? 2 * u : 0;
+  };
+  const maxW = W - 2 * 70 * u;
+  c.save();
+  c.fillStyle = hex;
+  c.textBaseline = "middle";
+  shadow();
+  if (d.name) {
+    const name = d.name.toLocaleUpperCase("en-IN");
+    // with an offer sash in the top-right corner, the name moves left so the sash doesn't cover it
+    const room = cornerTaken ? W - 70 * u - 400 * u : maxW;
+    const size = fitSpaced(c, name, FONT, 700, Math.round(50 * u), Math.round(24 * u), room, 0.22);
+    const w = spacedWidth(c, name, size * 0.22);
+    spaced(c, name, cornerTaken ? 70 * u + w / 2 : W / 2, 88 * u, size * 0.22);
+  }
+  // bottom: address, then phone, centred
+  let y = H - 70 * u;
+  c.textAlign = "center";
+  if (d.phone) {
+    const ps = Math.round(38 * u);
+    c.font = `700 ${ps}px ${FONT}`;
+    const ic = ps * 0.95;
+    const tw = Math.min(maxW - ic - 14 * u, c.measureText(d.phone).width);
+    const x0 = W / 2 - (tw + ic + 14 * u) / 2;
+    c.save();
+    c.shadowBlur = 0;
+    c.shadowOffsetY = 0;
+    icon(c, PHONE, x0, y - ic / 2, ic, hex);
+    c.restore();
+    c.textAlign = "left";
+    c.fillText(clip(c, d.phone, tw), x0 + ic + 14 * u, y + ps * 0.04);
+    c.textAlign = "center";
+    y -= 58 * u;
+  }
+  if (d.address) {
+    c.font = `600 ${Math.round(32 * u)}px ${FONT}`;
+    c.fillText(clip(c, d.address, maxW), W / 2, y);
+    y -= 66 * u;
+  }
+  if (greeting && !offer?.text) {
+    c.font = `700 ${Math.round(36 * u)}px ${FONT}`;
+    c.fillText(clip(c, greeting, maxW), W / 2, y);
+    y -= 44 * u;
+  }
+  c.restore();
+  if (offer?.text) drawOffer(c, offer.text, W, y + 20 * u, 70 * u, u);
+}
+
 /** Royal: a fine gold double frame round the whole poster; the details centred on a deep fade at
  *  the bottom, the name in a serif with an ornament under it, address and phone on one line. */
 function drawRoyal(c: CanvasRenderingContext2D, W: number, H: number, u: number, d: PosterDetails, logo: HTMLImageElement | null, band: RGB, offer?: PosterOffer | null, greeting?: string) {
@@ -436,7 +498,7 @@ function drawRoyal(c: CanvasRenderingContext2D, W: number, H: number, u: number,
 }
 
 /** Draw the poster and give back the canvas (1080 wide; the design's own height). */
-export async function drawPoster({ design, details, offer, greeting, style = "classic", offerAt = "bottom" }: ComposeInput): Promise<HTMLCanvasElement> {
+export async function drawPoster({ design, details, offer, greeting, style = "classic", offerAt = "bottom", textColor = "#FFFFFF" }: ComposeInput): Promise<HTMLCanvasElement> {
   try {
     await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`500 30px ${FONT}`), document.fonts.load(`600 30px ${FONT}`), document.fonts.load(`800 30px ${FONT}`)]);
   } catch {}
@@ -463,6 +525,11 @@ export async function drawPoster({ design, details, offer, greeting, style = "cl
   // an offer in the corner leaves the place above the name for the greeting
   const corner = !!offer?.text && offerAt === "corner";
   const lowOffer = corner ? null : offer;
+  if (style === "simple") {
+    drawSimple(c, W, H, u, details, textColor, lowOffer, greeting, corner);
+    if (corner) drawCornerOffer(c, offer!.text, W, H, u);
+    return cv;
+  }
   if (style === "royal") {
     drawRoyal(c, W, H, u, details, logo, band, lowOffer, greeting);
     if (corner) drawCornerOffer(c, offer!.text, W, H, u);
