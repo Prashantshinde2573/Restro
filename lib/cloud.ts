@@ -879,17 +879,22 @@ let watching = false;
 function watchCrashes() {
   if (watching) return;
   watching = true;
-  const noise = /ResizeObserver loop|Script error\.?$|chrome-extension:|moz-extension:|Non-Error promise rejection/i;
+  // not our bugs: browser quirks, extensions (some wrap fetch), analytics
+  const noise = /ResizeObserver loop|Script error\.?$|chrome-extension:|moz-extension:|safari-web-extension:|googletagmanager|google-analytics|Non-Error promise rejection/i;
+  // a dropped connection, not a crash: the app already retries and keeps unsaved changes
+  const network = /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed)$/i;
   window.addEventListener("error", (e) => {
     const msg = String(e.message || e.error?.message || "");
-    if (!msg || noise.test(msg) || noise.test(String(e.filename ?? ""))) return;
-    logError("crash", msg, { file: String(e.filename ?? "").slice(-120), line: e.lineno, stack: String(e.error?.stack ?? "").slice(0, 800) });
+    const stack = String(e.error?.stack ?? "");
+    if (!msg || network.test(msg) || noise.test(msg) || noise.test(String(e.filename ?? "")) || noise.test(stack)) return;
+    logError("crash", msg, { file: String(e.filename ?? "").slice(-120), line: e.lineno, stack: stack.slice(0, 800) });
   });
   window.addEventListener("unhandledrejection", (e) => {
     const r = e.reason as { message?: string; stack?: string } | string | undefined;
     const msg = typeof r === "string" ? r : String(r?.message ?? "");
-    if (!msg || noise.test(msg)) return;
-    logError("crash", msg, { stack: typeof r === "object" ? String(r?.stack ?? "").slice(0, 800) : "" });
+    const stack = typeof r === "object" ? String(r?.stack ?? "") : "";
+    if (!msg || network.test(msg) || noise.test(msg) || noise.test(stack)) return;
+    logError("crash", msg, { stack: stack.slice(0, 800) });
   });
 }
 

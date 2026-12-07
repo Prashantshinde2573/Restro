@@ -14,7 +14,7 @@ import { couponIsPrivate, couponLabel, useCoupons, useMe } from "@/lib/live";
 import { isOwner } from "@/lib/access";
 import { markPosterDownloaded, myPosters, savePosterOffer } from "@/lib/cloud";
 import { OFFER_MAX, REMIND_BEFORE_CLEAR_DAYS, addDays, todayIN, type OwnerPoster, type OwnerPosters, type PosterOffer } from "@/lib/posters";
-import { drawPoster, posterBlob, sharePoster, downloadPoster } from "@/lib/poster-canvas";
+import { drawPoster, posterBlob, sharePoster, downloadPoster, OFFER_PLACES, POSTER_STYLES, type OfferPlace, type PosterStyle } from "@/lib/poster-canvas";
 import type { Coupon } from "@/lib/types";
 import { setPosterCount } from "@/components/poster-notices";
 
@@ -115,8 +115,31 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
   const [fail, setFail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
+  // the look of the name strip, remembered on this device for every poster
+  const [style, setStyleState] = useState<PosterStyle>("classic");
+  const [offerAt, setOfferAtState] = useState<OfferPlace>("bottom");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("restropi.posterStyle");
+      if (v === "royal" || v === "classic") setStyleState(v);
+      const o = localStorage.getItem("restropi.posterOffer");
+      if (o === "bottom" || o === "corner") setOfferAtState(o);
+    } catch {}
+  }, []);
+  const setOfferAt = (v: OfferPlace) => {
+    setOfferAtState(v);
+    try {
+      localStorage.setItem("restropi.posterOffer", v);
+    } catch {}
+  };
+  const setStyle = (v: PosterStyle) => {
+    setStyleState(v);
+    try {
+      localStorage.setItem("restropi.posterStyle", v);
+    } catch {}
+  };
   const design = size === "status" && p.status ? p.status : p.post!;
-  const input = useMemo(() => ({ design, details: data.details, offer: p.offer, greeting: p.greeting }), [design, data.details, p.offer, p.greeting]);
+  const input = useMemo(() => ({ design, details: data.details, offer: p.offer, greeting: p.greeting, style, offerAt }), [design, data.details, p.offer, p.greeting, style, offerAt]);
 
   useEffect(() => {
     let live = true;
@@ -162,6 +185,16 @@ function PosterCard({ p, data, onChanged }: { p: OwnerPoster; data: OwnerPosters
           </div>
           {p.status && <Segmented value={size} onChange={setSize} options={[{ value: "post", label: "Post" }, { value: "status", label: "Status" }]} />}
         </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] font-semibold text-muted">{L("Name style")}</span>
+          <Segmented value={style} onChange={setStyle} options={POSTER_STYLES.map((o) => ({ value: o.value, label: L(o.label) }))} />
+        </div>
+        {p.offer && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-muted">{L("Offer place")}</span>
+            <Segmented value={offerAt} onChange={setOfferAt} options={OFFER_PLACES.map((o) => ({ value: o.value, label: L(o.label) }))} />
+          </div>
+        )}
         {daysLeft <= REMIND_BEFORE_CLEAR_DAYS + 1 && (
           <div className="rounded-ctl bg-saffron-soft px-3 py-2 text-[13px] text-saffron">{L("Available till {0}. Download it to keep it.", day(lastSave))}</div>
         )}
