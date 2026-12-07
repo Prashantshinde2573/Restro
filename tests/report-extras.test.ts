@@ -66,3 +66,40 @@ describe("money received", () => {
     expect(m.upi + m.cash + m.card).toBeGreaterThan(0);
   });
 });
+
+import { dayAccount, drawerOf, staffCashOut } from "@/lib/expenses-math";
+import { dailyReport } from "@/lib/report-calc";
+import type { PayEntry } from "@/lib/payroll-math";
+
+describe("day's account: the example from the brief", () => {
+  // opening 2,000 · sales 735 (cash 525 + UPI 210) · no expenses → drawer 2,525
+  const day = "2026-12-07";
+  const orders = [bill("a", day, [{ method: "cash", amount: 525 }]), bill("b", day, [{ method: "upi", amount: 210 }])];
+  it("UPI never goes in the drawer; nothing is taken off twice", () => {
+    const a = dayAccount(orders, [], "o1", day, 2000);
+    expect([a.sales, a.cashIn, a.online, a.spent, a.left, a.spentCash, a.paidOut, a.drawer]).toEqual([735, 525, 210, 0, 735, 0, 0, 2525]);
+  });
+  it("cash expenses and staff cash pay come off the drawer; UPI expenses only off net sales", () => {
+    const ex1 = { id: "e1", kind: "daily", date: day, month: day.slice(0, 7), amount: 100, category: "Gas", mode: "cash", outletId: "o1", by: "", createdAt: "" } as Expense;
+    const ex2 = { ...ex1, id: "e2", amount: 40, mode: "upi" } as Expense;
+    const a = dayAccount(orders, [ex1, ex2], "o1", day, 2000, 50, 300);
+    expect(a.left).toBe(595); // 735 − 140
+    expect(a.drawer).toBe(2000 + 525 + 50 - 100 - 300);
+    // the emailed / PDF report says the same
+    const r = dailyReport({ orders, expenses: [ex1, ex2], menu: [], categories: [], outletId: "o1", outletName: "", gst: 0.05, day, opening: 2000, paidOut: 300, khata: [ke("p", "k1", "payment", 50, day, "cash")] });
+    expect([r.drawer, r.left, r.paidOut]).toEqual([a.drawer, a.left, 300]);
+  });
+  it("missing and zero values", () => {
+    expect(drawerOf({ cashSales: 0, cashExpenses: 0 })).toBe(0);
+    expect(drawerOf({ opening: -5, cashSales: 100, otherIn: -1, cashExpenses: 30, paidOut: -9 })).toBe(70);
+    expect(dayAccount([], [], "o1", day).drawer).toBe(0);
+  });
+  it("staff cash pay: cash salary and advance only, that day, that outlet", () => {
+    const e = (id: string, memberId: string, type: PayEntry["type"], amount: number, method?: PayEntry["method"], date = day): PayEntry => ({ id, memberId, month: day.slice(0, 7), type, amount, date, method });
+    const entries = [e("1", "m1", "advance", 500, "cash"), e("2", "m1", "paid", 1000, "upi"), e("3", "m2", "paid", 2000, "cash"), e("4", "m1", "bonus", 100), e("5", "m1", "advance", 70, "cash", "2026-12-06")];
+    const team = [{ id: "m1", outletIds: ["o1"] }, { id: "m2", outletIds: ["o1", "o2"] }];
+    expect(staffCashOut(entries, team, "o1", 1, day)).toBe(2500);
+    expect(staffCashOut(entries, team, "o1", 2, day)).toBe(500); // m2 works in two outlets
+    expect(staffCashOut(entries, team, "o2", 2, day)).toBe(0);
+  });
+});

@@ -2,6 +2,7 @@
 // screen, the Build-a-report PDF / Excel and the tests all use the same numbers.
 import { payslip, type Attendance, type PayEntry, type StaffPay } from "./payroll-math";
 import { paidAmount } from "./stats";
+import { drawerOf } from "./expenses-math";
 import type { CashFloat, Expense, KhataAccount, KhataEntry, Order } from "./types";
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -50,11 +51,13 @@ export interface DrawerDay {
   cashBills: number;
   khataCash: number;
   cashSpent: number;
-  /** opening + cash from bills + khata paid in cash − expenses paid in cash */
+  /** staff salary / advances paid in cash */
+  paidOut: number;
+  /** drawerOf: opening + cash from bills + khata paid in cash − expenses paid in cash − cash paid out */
   drawer: number;
 }
 /** `paidOrders`: paid bills of the outlet (any range); only their cash part counts, on the day they were made. */
-export function drawerDays(paidOrders: readonly Order[], expenses: readonly Expense[], floats: readonly CashFloat[], khata: readonly KhataEntry[], outletId: string, days: readonly string[]): DrawerDay[] {
+export function drawerDays(paidOrders: readonly Order[], expenses: readonly Expense[], floats: readonly CashFloat[], khata: readonly KhataEntry[], outletId: string, days: readonly string[], paidOutOf: (day: string) => number = () => 0): DrawerDay[] {
   const cashOf = (o: Order) => (o.payments?.length ? o.payments.filter((p) => p.method === "cash").reduce((s, p) => s + p.amount, 0) : o.payment === "cash" ? paidAmount(o) : 0);
   const cashByDay = new Map<string, number>();
   for (const o of paidOrders) {
@@ -67,7 +70,8 @@ export function drawerDays(paidOrders: readonly Order[], expenses: readonly Expe
     const cashBills = money(cashByDay.get(day) ?? 0);
     const khataCash = money(khata.filter((e) => e.kind === "payment" && e.mode === "cash" && e.outletId === outletId && e.date === day).reduce((s, e) => s + e.amount, 0));
     const cashSpent = money(expenses.filter((e) => e.kind === "daily" && e.outletId === outletId && e.date === day && e.mode === "cash").reduce((s, e) => s + e.amount, 0));
-    return { day, opening, cashBills, khataCash, cashSpent, drawer: money(opening + cashBills + khataCash - cashSpent) };
+    const paidOut = money(Math.max(0, paidOutOf(day)));
+    return { day, opening, cashBills, khataCash, cashSpent, paidOut, drawer: drawerOf({ opening, cashSales: cashBills, otherIn: khataCash, cashExpenses: cashSpent, paidOut }) };
   });
 }
 

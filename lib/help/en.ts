@@ -420,7 +420,7 @@ export const en: Manual = {
         { h: "Cash & expenses" },
         { list: [
           "**Daily** tab: add the day's small spends (milk, vegetables, gas…) with how they were paid. The **Day's account** shows sales, expenses and what is left.",
-          "**Opening cash**: tap it in the morning and enter the change you put in the drawer. **Should be in drawer** = opening cash + cash collected − expenses paid in cash. It is not sales or an expense, so profit does not change.",
+          "**Opening cash**: tap it in the morning and enter the change you put in the drawer. **Expected cash in drawer** = opening cash + cash received from sales + khata paid in cash − expenses paid in cash − staff salary or advance paid in cash. UPI and card go to the bank, not the drawer. It is not sales or an expense, so profit does not change.",
           "**Monthly** tab: salary, rent, electricity and other monthly bills. The month's **profit & loss** = sales without GST − daily expenses − monthly expenses.",
           "**PDF** and **WhatsApp** buttons share the day's report or the month's profit & loss.",
         ] },

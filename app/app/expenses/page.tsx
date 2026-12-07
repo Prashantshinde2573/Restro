@@ -5,14 +5,16 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { L } from "@/lib/i18n";
 import { inr } from "@/lib/format";
-import { useAccount, useAllCategories, useAllMenu, useCurrentOutlet, useMe } from "@/lib/live";
+import { useAccount, useAllCategories, useAllMenu, useCan, useCurrentOutlet, useFeature, useMe, useMembers, useOutlets } from "@/lib/live";
+import { usePayEntries } from "@/lib/payroll";
+import { ReportTable } from "@/components/report-table";
 import { gstRate } from "@/lib/format";
 import { dailyReport } from "@/lib/report-calc";
 import { ReportButtons } from "@/components/report-buttons";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { categoriesFor, expenseActions, floatActions, useCashFloats, useExpenses } from "@/lib/expenses";
 import { useKhataEntries } from "@/lib/khata";
-import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount, okOpening, openingFor } from "@/lib/expenses-math";
+import { addDays, dayAccount, dayKey, dayRange, monthKey, okAmount, okOpening, openingFor, staffCashOut } from "@/lib/expenses-math";
 import { Button, Field, Group, Hint, Page, PageHeader, Segmented, Sheet, inputCls } from "@/components/ui";
 import { MonthPicker, ProfitLoss, monthName } from "@/components/profit-loss";
 import { useToast } from "@/components/toast";
@@ -71,7 +73,15 @@ export default function ExpensesPage() {
   const dayOrders = useOrdersForRange(from, to);
   const opening = openingFor(floats, outlet.id, day);
   const khataCash = khataLines.filter((e) => e.kind === "payment" && e.mode === "cash" && e.outletId === outlet.id && e.date === day).reduce((s, e) => s + e.amount, 0);
-  const acc = dayAccount(dayOrders.orders, all, outlet.id, day, opening, khataCash);
+  // staff salary / advances paid in cash leave the drawer too (only people who can see payroll see them)
+  const payrollFeature = useFeature("payroll");
+  const canPayroll = useCan("payroll");
+  const payEntries = usePayEntries();
+  const team = useMembers();
+  const outletCount = useOutlets().length;
+  const payrollOn = payrollFeature === "ok" && canPayroll;
+  const paidOut = payrollOn ? staffCashOut(payEntries, team, outlet.id, outletCount, day) : 0;
+  const acc = dayAccount(dayOrders.orders, all, outlet.id, day, opening, khataCash, paidOut);
   const openAmt = openDraft === null ? NaN : openDraft.trim() === "" ? 0 : Number(openDraft);
   const saveOpening = () => {
     if (!okOpening(openAmt)) return;
@@ -126,12 +136,8 @@ export default function ExpensesPage() {
       ))
     );
 
-  const stat = (label: string, value: number, hint: string, strong?: boolean) => (
-    <div className="bg-surface px-4 py-3">
-      <div className="flex items-center gap-1 text-[12.5px] text-muted">{label}<Hint align="left">{hint}</Hint></div>
-      <div className={clsx("mt-0.5 text-[20px] font-semibold tnum", strong && (value < 0 ? "text-rose" : "text-jade-deep"))}>{value < 0 ? `− ${inr(-value)}` : inr(value)}</div>
-    </div>
-  );
+  const minus = (n: number) => (n > 0 ? `− ${inr(n)}` : inr(0));
+  const signed = (n: number) => (n < 0 ? `− ${inr(-n)}` : inr(n));
 
   return (
     <>
@@ -166,29 +172,51 @@ export default function ExpensesPage() {
                   text={`${account.name || "Restropi"} · ${L("Daily report")} ${day} · ${L("Sales")} ${inr(acc.sales)} · ${L("Expenses")} ${inr(acc.spent)}`}
                   make={async () => {
                     const { dailyPdf } = await import("@/lib/report-pdf");
-                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day, opening, khata: khataLines })]);
+                    return dailyPdf(account.name || "Restropi", [dailyReport({ orders: dayOrders.orders, expenses: all, menu, categories, outletId: outlet.id, outletName: outlet.name, gst: gstRate(), day, opening, khata: khataLines, paidOut })]);
                   }}
                 />
               </div>
-              <button onClick={() => setOpenDraft(opening ? String(opening) : "")} className="mb-3 flex w-full items-center gap-3 rounded-group bg-surface px-4 py-3 text-left ring-1 ring-line/60 hover:bg-sunken/40">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-jade/10 text-jade"><Wallet size={18} /></span>
-                <span className="flex-1">
-                  <span className="flex items-center gap-1 text-[12.5px] text-muted">{L("Opening cash")}<Hint align="left">{L("The change you put in the cash drawer when the day starts. It is not sales or an expense, so profit & loss does not change. It only helps to know how much cash should be in the drawer.")}</Hint></span>
-                  <span className="block text-[17px] font-semibold tnum">{opening ? inr(opening) : <span className="text-[14px] font-medium text-jade">{L("Add the morning's change")}</span>}</span>
-                </span>
-                <span className="text-right">
-                  <span className="block text-[12.5px] text-muted">{L("Should be in drawer")}</span>
-                  <span className={clsx("block text-[20px] font-semibold tnum", acc.drawer < 0 ? "text-rose" : "text-jade-deep")}>{acc.drawer < 0 ? `− ${inr(-acc.drawer)}` : inr(acc.drawer)}</span>
-                  {acc.khataCash > 0 && <span className="block text-[11.5px] text-muted">{L("incl. {0} khata cash", inr(acc.khataCash))}</span>}
-                </span>
-              </button>
-              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 sm:grid-cols-3">
-                {stat(L("Sales collected"), acc.sales, L("Money received on this day's paid bills, with GST."))}
-                {stat(L("Daily expenses"), acc.spent, L("Everything added under Daily for this day."))}
-                {stat(L("Left after expenses"), acc.left, L("Sales collected minus daily expenses."), true)}
-                {stat(L("Cash collected"), acc.cashIn, L("The cash part of this day's bills."))}
-                {stat(L("Paid in cash"), acc.spentCash, L("Daily expenses paid in cash."))}
-                {stat(L("Cash from today in drawer"), acc.cashLeft, L("Cash collected minus expenses paid in cash, without the opening cash."), true)}
+              {/* 1. Daily cash summary: the two numbers the owner checks at the counter */}
+              <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70 ring-1 ring-line/60">
+                <button onClick={() => setOpenDraft(opening ? String(opening) : "")} className="bg-surface px-4 py-4 text-left hover:bg-sunken/40 lg:px-5">
+                  <span className="flex items-center gap-1 text-[13px] text-muted">{L("Opening cash")}<Hint align="left">{L("The change you put in the cash drawer when the day starts. It is not sales or an expense, so profit & loss does not change. It only helps to know how much cash should be in the drawer.")}</Hint></span>
+                  <span className="mt-1 block text-[22px] font-semibold tnum lg:text-[26px]">{opening ? inr(opening) : <span className="text-[15px] font-semibold text-jade">{L("Add the morning's change")}</span>}</span>
+                  <span className="mt-0.5 block text-[12px] text-muted">{opening ? L("Tap to change") : L("Change put in the drawer in the morning")}</span>
+                </button>
+                <div className="bg-jade-soft/60 px-4 py-4 lg:px-5">
+                  <span className="flex items-center gap-1 text-[13px] font-medium text-jade-deep">{L("Expected cash in drawer")}<Hint align="left">{L("Opening cash + cash received from sales + khata paid in cash − expenses paid in cash − cash paid out. UPI and card go to the bank, not the drawer.")}</Hint></span>
+                  <span className={clsx("mt-1 block text-[26px] font-bold tnum lg:text-[30px]", acc.drawer < 0 ? "text-rose" : "text-jade-deep")}>{signed(acc.drawer)}</span>
+                  <span className="mt-0.5 block text-[12px] text-jade-deep/80">{L("Count the drawer and match it")}</span>
+                </div>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* 2. Sales & collections: all money, cash and online */}
+                <ReportTable
+                  title={L("Sales & collections")}
+                  hint={L("Money received on this day's paid bills, with GST, and the day's daily expenses. Monthly expenses are in the month's profit & loss.")}
+                  rows={[
+                    { cells: [L("Total sales"), inr(acc.sales)], strong: true },
+                    { cells: [L("Cash sales"), inr(acc.cashIn)] },
+                    { cells: [L("Online / UPI (incl. card)"), inr(acc.online)] },
+                    ...(acc.onKhata ? [{ cells: [L("On khata (to be paid later)"), inr(acc.onKhata)] }] : []),
+                    { cells: [L("Total expenses"), minus(acc.spent)] },
+                    { cells: [L("Net sales after expenses"), signed(acc.left)], strong: true, tone: acc.left < 0 ? ("bad" as const) : ("good" as const) },
+                  ]}
+                />
+                {/* 3. Cash movement: only physical cash */}
+                <ReportTable
+                  title={L("Cash movement")}
+                  hint={L("Only physical cash. UPI and card payments are not in the drawer.")}
+                  rows={[
+                    { cells: [L("Opening cash"), opening ? inr(opening) : L("Not added")] },
+                    { cells: [L("+ Cash received from sales"), inr(acc.cashIn)] },
+                    ...(acc.khataCash ? [{ cells: [L("+ Khata paid in cash"), inr(acc.khataCash)] }] : []),
+                    { cells: [L("− Cash expenses"), minus(acc.spentCash)] },
+                    ...(payrollOn ? [{ cells: [L("− Cash paid out (staff salary / advance)"), minus(acc.paidOut)] }] : []),
+                    { cells: [L("Expected cash in drawer"), signed(acc.drawer)], strong: true, tone: acc.drawer < 0 ? ("bad" as const) : ("good" as const) },
+                  ]}
+                />
               </div>
             </section>
             <Group title={L("Daily expenses · {0}", niceDay(day))} flush action={<button onClick={() => open("daily")} className="text-[13px] font-semibold text-jade">+ {L("Add")}</button>}>
