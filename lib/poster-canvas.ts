@@ -7,6 +7,18 @@ import type { PosterDetails, PosterOffer } from "./posters";
 
 const FONT = '"Instrument Sans Variable", "Instrument Sans Fallback", "Noto Sans Devanagari", system-ui, sans-serif';
 
+/** How the restaurant's details sit on the design. */
+export type PosterStyle = "classic" | "royal";
+export type OfferPlace = "bottom" | "corner";
+export const OFFER_PLACES: { value: OfferPlace; label: string }[] = [
+  { value: "bottom", label: "Above name" },
+  { value: "corner", label: "Corner" },
+];
+export const POSTER_STYLES: { value: PosterStyle; label: string }[] = [
+  { value: "classic", label: "Classic" },
+  { value: "royal", label: "Royal" },
+];
+
 // lucide icons (24×24), drawn as lines
 const PHONE = "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z";
 const PIN = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0";
@@ -206,12 +218,227 @@ export interface ComposeInput {
   details: PosterDetails;
   offer?: PosterOffer | null;
   greeting?: string;
+  style?: PosterStyle;
+  /** where the offer goes: above the name (default) or on a sash across the top-right corner */
+  offerAt?: OfferPlace;
+}
+
+/** The logo in a circle (cut-outs whole on white, photos cropped), with a ring. */
+function drawLogo(c: CanvasRenderingContext2D, logo: HTMLImageElement, cx: number, cy: number, d: number, ring: string, u: number, square = false) {
+  const shape = () => {
+    if (square) roundRect(c, cx - d / 2, cy - d / 2, d, d, d * 0.24);
+    else {
+      c.beginPath();
+      c.arc(cx, cy, d / 2, 0, Math.PI * 2);
+    }
+  };
+  c.save();
+  shape();
+  c.fillStyle = "#FFFFFF";
+  c.shadowColor = "rgba(0,0,0,0.25)";
+  c.shadowBlur = 14 * u;
+  c.fill();
+  c.restore();
+  c.save();
+  shape();
+  c.clip();
+  const cut = isCutout(logo);
+  const k = cut ? Math.min((d * 0.74) / logo.naturalWidth, (d * 0.74) / logo.naturalHeight) : Math.max(d / logo.naturalWidth, d / logo.naturalHeight);
+  c.drawImage(logo, cx - (logo.naturalWidth * k) / 2, cy - (logo.naturalHeight * k) / 2, logo.naturalWidth * k, logo.naturalHeight * k);
+  c.restore();
+  if (ring) {
+    if (square) roundRect(c, cx - d / 2 - 2 * u, cy - d / 2 - 2 * u, d + 4 * u, d + 4 * u, d * 0.26);
+    else {
+      c.beginPath();
+      c.arc(cx, cy, d / 2 + 2 * u, 0, Math.PI * 2);
+    }
+    c.strokeStyle = ring;
+    c.lineWidth = 4 * u;
+    c.stroke();
+  }
+}
+
+/** Text with letter spacing, centred on x. Only for Latin text: spacing out Devanagari breaks its letters. */
+function spaced(c: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
+  if (!/^[\x20-\x7E]*$/.test(text) || spacing <= 0) {
+    c.textAlign = "center";
+    c.fillText(text, x, y);
+    return;
+  }
+  const chars = [...text];
+  const w = chars.reduce((a, ch) => a + c.measureText(ch).width, 0) + spacing * (chars.length - 1);
+  let cx = x - w / 2;
+  c.textAlign = "left";
+  for (const ch of chars) {
+    c.fillText(ch, cx, y);
+    cx += c.measureText(ch).width + spacing;
+  }
+  c.textAlign = "center";
+}
+const spacedWidth = (c: CanvasRenderingContext2D, text: string, spacing: number) =>
+  /^[\x20-\x7E]*$/.test(text) ? c.measureText(text).width + spacing * Math.max(0, [...text].length - 1) : c.measureText(text).width;
+
+/** The biggest serif size at which spaced text fits. */
+function fitSpaced(c: CanvasRenderingContext2D, text: string, font: string, weight: number, max: number, min: number, width: number, k: number) {
+  let s = max;
+  for (; s > min; s -= 1) {
+    c.font = `${weight} ${s}px ${font}`;
+    if (spacedWidth(c, text, s * k) <= width) break;
+  }
+  c.font = `${weight} ${s}px ${font}`;
+  return s;
+}
+
+/** A small gold diamond. */
+function diamond(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  c.beginPath();
+  c.moveTo(x, y - r);
+  c.lineTo(x + r, y);
+  c.lineTo(x, y + r);
+  c.lineTo(x - r, y);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
+/** The offer on a red sash across the top-right corner, with gold edges (like a sale banner).
+ *  A long offer goes on two lines. */
+function drawCornerOffer(c: CanvasRenderingContext2D, text: string, W: number, H: number, u: number) {
+  const D = Math.min(W, H) * 0.25; // how far the sash's middle sits from the corner
+  const maxText = 2 * D - 90 * u; // the part of the sash that stays on the poster
+  // one line if it reads well, else two lines split near the middle
+  let lines = [text];
+  let size = fit(c, text, 800, Math.round(36 * u), Math.round(26 * u), maxText);
+  if (c.measureText(text).width > maxText) {
+    const words = text.split(/\s+/);
+    let best = 1, diff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+      if (d < diff) { diff = d; best = i; }
+    }
+    lines = words.length > 1 ? [words.slice(0, best).join(" "), words.slice(best).join(" ")] : [text];
+    const longest = lines.reduce((a, l) => (l.length > a.length ? l : a), "");
+    size = fit(c, longest, 800, Math.round(30 * u), Math.round(18 * u), maxText - 30 * u);
+  }
+  const h = lines.length === 1 ? 96 * u : size * 2.3 + 40 * u;
+  const L = 2 * (D + h) + 60 * u; // long enough to run off both edges
+  c.save();
+  c.translate(W, 0);
+  c.rotate(Math.PI / 4);
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.35)";
+  c.shadowBlur = 18 * u;
+  c.shadowOffsetY = 5 * u;
+  const g = c.createLinearGradient(0, D - h / 2, 0, D + h / 2);
+  g.addColorStop(0, "#F0443A");
+  g.addColorStop(1, "#B3141F");
+  c.fillStyle = g;
+  c.fillRect(-L / 2, D - h / 2, L, h);
+  c.restore();
+  c.fillStyle = "#E8C27A";
+  c.fillRect(-L / 2, D - h / 2 + 7 * u, L, 3 * u);
+  c.fillRect(-L / 2, D + h / 2 - 10 * u, L, 3 * u);
+  c.fillStyle = "#FFFFFF";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = `800 ${size}px ${FONT}`;
+  const lh = size * 1.15;
+  lines.forEach((l, i) => c.fillText(clip(c, l, maxText), 0, D + (i - (lines.length - 1) / 2) * lh + size * 0.05));
+  c.restore();
+}
+
+/** Royal: a fine gold double frame round the whole poster; the details centred on a deep fade at
+ *  the bottom, the name in a serif with an ornament under it, address and phone on one line. */
+function drawRoyal(c: CanvasRenderingContext2D, W: number, H: number, u: number, d: PosterDetails, logo: HTMLImageElement | null, band: RGB, offer?: PosterOffer | null, greeting?: string) {
+  const gold = "rgba(232,194,122,1)";
+  const ink = "rgba(255,246,228,1)";
+  const soft = "rgba(240,226,200,0.92)";
+  // deep fade over the plain bottom of the design
+  const fadeTop = H - 440 * u;
+  const g = c.createLinearGradient(0, fadeTop, 0, H);
+  g.addColorStop(0, css(band, 0));
+  g.addColorStop(0.25, css(band, 0.45));
+  g.addColorStop(0.5, css(band, 0.86));
+  g.addColorStop(1, css(band, 0.98));
+  c.fillStyle = g;
+  c.fillRect(0, fadeTop, W, H - fadeTop);
+  // double gold frame with diamonds at the corners
+  const o = 26 * u, i = 36 * u;
+  c.strokeStyle = gold;
+  c.lineWidth = 2.5 * u;
+  c.strokeRect(o, o, W - 2 * o, H - 2 * o);
+  c.lineWidth = 1.2 * u;
+  c.strokeRect(i, i, W - 2 * i, H - 2 * i);
+  for (const [x, y] of [[o, o], [W - o, o], [o, H - o], [W - o, H - o]]) diamond(c, x, y, 9 * u, gold);
+
+  // from the bottom up: contact line, ornament, name, logo
+  const maxW = W - 2 * 90 * u;
+  c.textBaseline = "middle";
+  let y = H - 78 * u;
+  const contact = [d.address, d.phone].filter(Boolean).join("   ·   ");
+  if (contact) {
+    c.font = `500 ${Math.round(26 * u)}px ${FONT}`;
+    c.fillStyle = soft;
+    c.textAlign = "center";
+    c.fillText(clip(c, contact, maxW), W / 2, y);
+    y -= 50 * u;
+  }
+  // ornament: line ◆ line
+  const ow = 150 * u;
+  c.strokeStyle = gold;
+  c.lineWidth = 1.6 * u;
+  c.beginPath();
+  c.moveTo(W / 2 - ow, y);
+  c.lineTo(W / 2 - 16 * u, y);
+  c.moveTo(W / 2 + 16 * u, y);
+  c.lineTo(W / 2 + ow, y);
+  c.stroke();
+  diamond(c, W / 2, y, 7 * u, gold);
+  y -= 54 * u;
+  if (d.name) {
+    const size = fit(c, d.name, 700, Math.round(48 * u), Math.round(28 * u), maxW);
+    c.fillStyle = ink;
+    c.shadowColor = "rgba(0,0,0,0.35)";
+    c.shadowBlur = 10 * u;
+    c.textAlign = "center";
+    c.fillText(clip(c, d.name, maxW), W / 2, y);
+    c.shadowBlur = 0;
+    y -= size * 0.5 + 18 * u;
+  }
+  let topOfBlock = y;
+  if (logo) {
+    const ld = 118 * u;
+    drawLogo(c, logo, W / 2, y - ld / 2, ld, gold, u);
+    topOfBlock = y - ld - 6 * u;
+  }
+  // offer or greeting: an elegant plate with a gold border, above the block
+  const line = offer?.text || greeting;
+  if (line) {
+    const rh = Math.round(64 * u);
+    const size = fitSpaced(c, line.toUpperCase(), FONT, 700, Math.round(30 * u), Math.round(20 * u), maxW - rh, 0.08);
+    const text = offer?.text ? line.toUpperCase() : line;
+    const rw = Math.min(maxW, spacedWidth(c, text, size * 0.08) + rh * 1.3);
+    const ry = topOfBlock - rh - 26 * u;
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.3)";
+    c.shadowBlur = 16 * u;
+    roundRect(c, (W - rw) / 2, ry, rw, rh, 8 * u);
+    c.fillStyle = offer?.text ? "rgba(120,16,24,0.94)" : css(band, 0.9);
+    c.fill();
+    c.restore();
+    roundRect(c, (W - rw) / 2 + 5 * u, ry + 5 * u, rw - 10 * u, rh - 10 * u, 5 * u);
+    c.strokeStyle = gold;
+    c.lineWidth = 1.5 * u;
+    c.stroke();
+    c.fillStyle = offer?.text ? gold : ink;
+    spaced(c, clip(c, text, rw - rh * 0.6), W / 2, ry + rh / 2 + size * 0.04, offer?.text ? size * 0.08 : 0);
+  }
 }
 
 /** Draw the poster and give back the canvas (1080 wide; the design's own height). */
-export async function drawPoster({ design, details, offer, greeting }: ComposeInput): Promise<HTMLCanvasElement> {
+export async function drawPoster({ design, details, offer, greeting, style = "classic", offerAt = "bottom" }: ComposeInput): Promise<HTMLCanvasElement> {
   try {
-    await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`500 30px ${FONT}`), document.fonts.load(`600 30px ${FONT}`)]);
+    await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`500 30px ${FONT}`), document.fonts.load(`600 30px ${FONT}`), document.fonts.load(`800 30px ${FONT}`)]);
   } catch {}
   const img = await loadImage(design);
   const logo = details.logo ? await loadImage(details.logo).catch(() => null) : null;
@@ -232,6 +459,15 @@ export async function drawPoster({ design, details, offer, greeting }: ComposeIn
   const ink: RGB = [255, 246, 228];
   const soft: RGB = [232, 218, 194];
   const gold: RGB = [232, 194, 122];
+
+  // an offer in the corner leaves the place above the name for the greeting
+  const corner = !!offer?.text && offerAt === "corner";
+  const lowOffer = corner ? null : offer;
+  if (style === "royal") {
+    drawRoyal(c, W, H, u, details, logo, band, lowOffer, greeting);
+    if (corner) drawCornerOffer(c, offer!.text, W, H, u);
+    return cv;
+  }
 
   // the curved band
   const bh = Math.round(245 * u);
@@ -343,7 +579,8 @@ export async function drawPoster({ design, details, offer, greeting }: ComposeIn
   // above the curve, right on the design: the offer as a sale ribbon with a "%" sticker,
   // else the greeting on a small pill
   const lineY = top - lift * 1.15; // highest point of the curve, roughly
-  if (offer?.text) drawOffer(c, offer.text, W, lineY, px, u);
+  if (corner) drawCornerOffer(c, offer!.text, W, H, u);
+  if (lowOffer?.text) drawOffer(c, lowOffer.text, W, lineY, px, u);
   else if (greeting) {
     const rh = Math.round(70 * u);
     const maxW = W - 2 * px;
