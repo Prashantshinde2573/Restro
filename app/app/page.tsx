@@ -10,7 +10,10 @@ import { inKitchen, toAccept, useCan, useCurrentOutlet, useFeature, useMe, useMe
 import { Group, Page, PageHeader, Pill, Ring, Row } from "@/components/ui";
 import { BarChart, TrendChart } from "@/components/charts";
 import { UserChip } from "@/components/shell";
-import { DAY_MS, between, byChannel, byDay, byHour, change, inOutlet, startOfDay, topDishes, totals } from "@/lib/stats";
+import { DAY_MS, between, byChannel, byDay, byHour, byMethod, change, inOutlet, paid, startOfDay, topDishes, totals } from "@/lib/stats";
+import { useCashFloats, useExpenses } from "@/lib/expenses";
+import { useKhataEntries } from "@/lib/khata";
+import { dayKey, openingFor } from "@/lib/expenses-math";
 import { isShared, useLiveTables, useTables } from "@/lib/tables";
 import { inr, minutesSince } from "@/lib/format";
 import { NeedsYou } from "@/components/notifications";
@@ -82,6 +85,21 @@ function OwnerHome() {
   const today0 = startOfDay(now);
   const lastWeek0 = today0 - 7 * DAY_MS;
   const today = totals(between(orders, today0, today0 + DAY_MS));
+  // today's money: how it came in, what went out, and what should be in the drawer
+  const todayKey = dayKey(now);
+  const money = byMethod(paid(between(orders, today0, today0 + DAY_MS)));
+  const canSpend = useCan("expenses");
+  const khataFeature = useFeature("khata");
+  const canCharge = useCan("charge");
+  const showKhata = khataFeature === "ok" && canCharge;
+  const spendsToday = useExpenses().filter((e) => e.kind === "daily" && e.outletId === outlet.id && e.date === todayKey);
+  const spentToday = spendsToday.reduce((a, e) => a + e.amount, 0);
+  const spentCashToday = spendsToday.filter((e) => e.mode === "cash").reduce((a, e) => a + e.amount, 0);
+  const openingToday = openingFor(useCashFloats(), outlet.id, todayKey);
+  const khataToday = useKhataEntries().filter((e) => e.outletId === outlet.id && e.date === todayKey);
+  const khataCashToday = khataToday.filter((e) => e.kind === "payment" && e.mode === "cash").reduce((a, e) => a + e.amount, 0);
+  const khataPaidToday = khataToday.filter((e) => e.kind === "payment").reduce((a, e) => a + e.amount, 0);
+  const drawerToday = openingToday + money.cash + khataCashToday - spentCashToday;
   // same weekday last week, up to the same time of day
   const before = totals(between(orders, lastWeek0, lastWeek0 + (now - today0)));
   const dayName = new Date(lastWeek0).toLocaleDateString(dateLocale(), { weekday: "short" });
@@ -224,6 +242,27 @@ function OwnerHome() {
             </div>
           ))}
         </div>
+
+        {/* Today's money: where it came from and what should be in the drawer */}
+        {canSpend || showKhata || isOwner(me) ? (
+          <div className={clsx("grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70", [true, canSpend, showKhata, canSpend].filter(Boolean).length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+            {[
+              { show: true, label: "UPI received", value: inr(money.upi), note: money.card ? L("+ card {0}", inr(money.card)) : L("today"), href: "/app/orders" },
+              { show: canSpend, label: "Cash in drawer", value: inr(drawerToday), note: openingToday ? L("incl. morning change {0}", inr(openingToday)) : L("Add the morning's change"), href: "/app/expenses", tone: drawerToday < 0 ? "bad" : "good" },
+              { show: !canSpend, label: "Cash received", value: inr(money.cash), note: L("today"), href: "/app/orders" },
+              { show: showKhata, label: "On khata today", value: inr(money.khata), note: khataPaidToday ? L("{0} paid in today", inr(khataPaidToday)) : L("to be paid later"), href: "/app/khata" },
+              { show: canSpend, label: "Expenses today", value: inr(spentToday), note: spendsToday.length ? L("{0} entries", spendsToday.length) : L("none yet"), href: "/app/expenses" },
+            ]
+              .filter((x) => x.show)
+              .map((s) => (
+                <Link key={s.label} href={s.href} className="group bg-surface p-4 transition hover:bg-sunken/40 lg:p-5">
+                  <div className="flex items-center justify-between text-[13px] text-muted">{L(s.label)}<ArrowUpRight size={14} className="opacity-0 transition group-hover:opacity-100" /></div>
+                  <div className={clsx("mt-1 text-[24px] font-semibold tracking-tight tnum lg:text-[26px]", s.tone === "good" && "text-jade-deep", s.tone === "bad" && "text-rose")}>{s.value}</div>
+                  <div className="text-[12.5px] font-medium text-muted">{s.note}</div>
+                </Link>
+              ))}
+          </div>
+        ) : null}
 
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <Group
