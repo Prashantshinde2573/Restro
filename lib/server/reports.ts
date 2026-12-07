@@ -5,6 +5,8 @@ import { FROM_SUPPORT, log, mask } from "./env";
 import { sendEmail } from "./resend";
 import { dailyReportEmail, monthlyReportEmail } from "./report-email";
 import { balances } from "@/lib/khata-math";
+import { staffCashOut } from "@/lib/expenses-math";
+import type { PayEntry } from "@/lib/payroll-math";
 import { dailyReport, istDayRange, istMonthRange, istParts, monthlyReport } from "@/lib/report-calc";
 import { dailyPdf, monthlyPdf } from "@/lib/report-pdf";
 import type { CashFloat, Category, Expense, KhataEntry, MenuItem, Order, Outlet } from "@/lib/types";
@@ -78,7 +80,13 @@ export async function sendDaily(rid: string, day: string, to: string) {
     if (!mine.length) return undefined;
     return [...balances(mine).values()].reduce((s, b) => s + Math.max(0, b.due), 0);
   };
-  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id), khata, khataDue: dueOf(o.id) }));
+  // staff salary / advances paid in cash that day: they leave the drawer too
+  const [payCash, team] = await Promise.all([
+    paged<PayEntry>((a, b) => admin().from("pay_entries").select("id, data").eq("rid", rid).eq("data->>date", day).order("id").range(a, b)),
+    paged<{ id: string; outletIds?: string[] }>((a, b) => admin().from("members").select("id, data").eq("rid", rid).order("id").range(a, b)),
+  ]);
+  const realOutlets = d.outlets.filter((o) => o.id).length;
+  const reports = d.outlets.map((o) => dailyReport({ orders: d.orders, expenses: d.expenses, menu: d.menu, categories: d.categories, outletId: o.id, outletName: d.outlets.length > 1 ? o.name : "", gst: gstOf(o), day, opening: openingOf(o.id), khata, khataDue: dueOf(o.id), paidOut: staffCashOut(payCash, team, o.id, realOutlets, day) }));
   const pdf = await dailyPdf(d.name, reports);
   const mail = dailyReportEmail(d.name, day, reports);
   return sendEmail({ from: FROM_SUPPORT, to, ...mail, tag: "daily_report", attachments: [{ filename: `Restropi-daily-${day}.pdf`, content: b64(pdf) }] });

@@ -70,7 +70,7 @@ function dailyBlock(r: DailyReport, multi: boolean) {
     ...(r.khataGiven ? [{ label: "On khata (to be paid later)", value: money(r.khataGiven) }] : []),
     { label: "Expenses total", value: money(r.spent) },
     { label: "Opening cash (morning)", value: r.opening ? money(r.opening) : `<span style="color:${C.muted}">Not added</span>` },
-    { label: "Should be in the drawer", value: money(r.drawer), strong: true, color: r.drawer < 0 ? ROSE : C.jadeDeep },
+    { label: "Expected cash in drawer", value: money(r.drawer), strong: true, color: r.drawer < 0 ? ROSE : C.jadeDeep },
   ])}`;
 }
 
@@ -98,7 +98,7 @@ export function dailyReportEmail(restaurant: string, day: string, reports: Daily
       `Expenses: ${rs(r.spent)}`,
       `Left after expenses: ${rs(r.left)}`,
       `Opening cash: ${r.opening ? rs(r.opening) : "Not added"}`,
-      `Should be in the drawer: ${rs(r.drawer)}`,
+      `Expected cash in drawer: ${rs(r.drawer)}`,
       ...(r.khataGiven || r.khataIn.total ? [`Khata: given ${rs(r.khataGiven)}, paid in ${rs(r.khataIn.total)}`] : []),
       "",
     ]),

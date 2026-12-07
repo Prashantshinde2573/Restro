@@ -249,13 +249,14 @@ export async function dailyPdf(restaurant: string, reports: DailyReport[]): Prom
       KV,
       [
         ["Opening cash (morning)", r.opening ? rs(r.opening) : "Not added"],
-        ["Cash from bills", `+ ${rs(r.cash)}`],
+        ["Cash received from sales", `+ ${rs(r.cash)}`],
         ...(r.khataIn.cash ? [["Khata paid in cash", `+ ${rs(r.khataIn.cash)}`]] : []),
         ["Expenses paid in cash", `- ${rs(r.spentCash)}`],
+        ...(r.paidOut ? [["Cash paid out (staff salary / advance)", `- ${rs(r.paidOut)}`]] : []),
       ],
-      ["Should be in the drawer", rs(r.drawer)],
+      ["Expected cash in drawer", rs(r.drawer)],
     );
-    w.note("Opening cash is not sales or an expense: profit & loss does not change. Monthly expenses (salary, rent...) are in the monthly profit & loss.");
+    w.note("UPI and card payments go to the bank, not the drawer. Opening cash is not sales or an expense: profit & loss does not change. Monthly expenses (salary, rent...) are in the monthly profit & loss.");
 
     if (r.topDishes.length) {
       w.section("Top dishes");

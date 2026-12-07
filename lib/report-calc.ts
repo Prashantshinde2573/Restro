@@ -2,6 +2,7 @@
 // state, so the same code runs in the app (Download / Share) and on the server (the email).
 // They follow lib/stats.ts and lib/expenses-math.ts exactly (tests check they agree).
 import type { Category, Expense, KhataEntry, MenuItem, Order, OrderChannel, PayMethod } from "./types";
+import { drawerOf } from "./expenses-math";
 
 const money = (n: number) => Math.round(n * 100) / 100;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -64,7 +65,9 @@ export interface DailyReport {
   cashLeft: number;
   /** opening cash put in the drawer (0 when none) */
   opening: number;
-  /** opening + cash collected + khata paid in cash − expenses paid in cash */
+  /** staff salary / advances paid in cash (0 when none) */
+  paidOut: number;
+  /** drawerOf: opening + cash collected + khata paid in cash − expenses paid in cash − cash paid out */
   drawer: number;
   /** bills put on khata today (sales, not money yet) */
   khataGiven: number;
@@ -75,7 +78,7 @@ export interface DailyReport {
   channels: { name: string; bills: number }[];
 }
 
-export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number; khata?: KhataEntry[]; khataDue?: number }): DailyReport {
+export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu: MenuItem[]; categories: Category[]; outletId: string; outletName: string; gst: number; day: string; opening?: number; khata?: KhataEntry[]; khataDue?: number; paidOut?: number }): DailyReport {
   const { orders, expenses, menu, categories, outletId, outletName, gst, day } = input;
   const [from, to] = istDayRange(day);
   const all = mineOrders(orders, outletId, from, to);
@@ -139,7 +142,8 @@ export function dailyReport(input: { orders: Order[]; expenses: Expense[]; menu:
     left: money(sales - spent),
     cashLeft: money(methods.cash - spentCash),
     opening: money(Math.max(0, input.opening ?? 0)),
-    drawer: money(Math.max(0, input.opening ?? 0) + methods.cash + kin.cash - spentCash),
+    paidOut: money(Math.max(0, input.paidOut ?? 0)),
+    drawer: drawerOf({ opening: input.opening, cashSales: methods.cash, otherIn: kin.cash, cashExpenses: spentCash, paidOut: input.paidOut }),
     khataGiven: methods.khata,
     khataIn: kin,
     topDishes: [...dish.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),

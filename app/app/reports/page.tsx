@@ -14,9 +14,9 @@ import { useCashFloats, useExpenses } from "@/lib/expenses";
 import { useKhataAccounts, useKhataAccounts as useKhataAccountsForGuests, useKhataEntries } from "@/lib/khata";
 import { useAttendance, usePayEntries, useStaffPay } from "@/lib/payroll";
 import { balances } from "@/lib/khata-math";
-import { openingFor } from "@/lib/expenses-math";
+import { drawerOf, openingFor, staffCashOut } from "@/lib/expenses-math";
 import { useToast } from "@/components/toast";
-import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useFeature, useMembers, useMenu } from "@/lib/live";
+import { paymentsText, useCan, useAccount, useCategories, useCurrentOutlet, useFeature, useMembers, useMenu, useOutlets } from "@/lib/live";
 import { useOrdersForRange } from "@/lib/report-orders";
 import { DAY_MS, between, byCategory, byDay, byMethod, discountReport, inOutlet, live, paid, startOfDay, taxSplit, topDishes, totals } from "@/lib/stats";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
@@ -132,16 +132,18 @@ export default function ReportsPage() {
   const khataGuests = khataByGuest(useKhataAccountsForGuests(), khataAll, outlet.id, dayFrom, dayTo).filter((k) => k.given || k.paid || k.due);
   const floats = useCashFloats();
   const opening = days === 1 ? openingFor(floats, outlet.id, dayFrom) : 0;
-  const drawer = opening + methods.cash + khataInCash - spentCash;
   // Build a report: the extra sections, by plan and permission
   const khataAccounts = useKhataAccounts();
   const payrollFeature = useFeature("payroll");
   const canPayroll = useCan("payroll");
   const payrollOn = payrollFeature === "ok" && canPayroll;
   const members = useMembers();
+  const outletCount = useOutlets().length;
   const pays = useStaffPay();
   const attendance = useAttendance();
   const payEntries = usePayEntries();
+  const paidOut = days === 1 && payrollOn ? staffCashOut(payEntries, members, outlet.id, outletCount, dayFrom) : 0;
+  const drawer = drawerOf({ opening, cashSales: methods.cash, otherIn: khataInCash, cashExpenses: spentCash, paidOut });
   const allFloats = floats;
 
   // Excel files: every one starts with who / which dates, and carries Date + Day and CGST + SGST
@@ -456,10 +458,11 @@ export default function ReportsPage() {
                 hint={L("Opening cash and money paid into khata in cash are in the drawer but are not sales.")}
                 rows={[
                   { cells: [L("Opening cash (morning)"), opening ? inr(opening) : L("Not added")] },
-                  { cells: [L("+ Cash from bills"), inr(methods.cash)] },
+                  { cells: [L("+ Cash received from sales"), inr(methods.cash)] },
                   ...(khataInCash ? [{ cells: [L("+ Khata paid in cash"), inr(khataInCash)] }] : []),
                   { cells: [L("− Expenses paid in cash"), inr(spentCash)] },
-                  { cells: [L("Should be in the drawer"), inr(drawer)], strong: true, tone: drawer < 0 ? "bad" : "good" },
+                  ...(paidOut ? [{ cells: [L("− Cash paid out (staff salary / advance)"), inr(paidOut)] }] : []),
+                  { cells: [L("Expected cash in drawer"), inr(drawer)], strong: true, tone: drawer < 0 ? ("bad" as const) : ("good" as const) },
                 ]}
               />
             )}
@@ -549,9 +552,10 @@ export default function ReportsPage() {
         cats={cats}
         extra={{
           outletId: outlet.id,
+          outletCount: outletCount,
           ...(canPL ? { expenses: allExpenses, floats: allFloats } : {}),
           ...(khataOn ? { khata: { accounts: khataAccounts, entries: khataAll } } : {}),
-          ...(payrollOn ? { payroll: { people: members.filter((m) => m.role !== "owner").map((m) => ({ id: m.id, name: m.name })), pays, attendance, entries: payEntries } } : {}),
+          ...(payrollOn ? { payroll: { people: members.filter((m) => m.role !== "owner").map((m) => ({ id: m.id, name: m.name, outletIds: m.outletIds })), pays, attendance, entries: payEntries } } : {}),
         }}
       />
     </>

@@ -16,6 +16,7 @@ import type { CashFloat, Category, Expense, KhataAccount, KhataEntry, MenuItem, 
 import type { Attendance, PayEntry, StaffPay } from "@/lib/payroll-math";
 import { daysBetween, drawerDays, expensesIn, isoDay, khataByGuest, monthsBetween, salaryRows } from "@/lib/report-extras";
 import { monthLabel } from "@/lib/payroll-math";
+import { staffCashOut } from "@/lib/expenses-math";
 
 export type SectionId = "summary" | "days" | "methods" | "gst" | "items" | "categories" | "staff" | "types" | "discounts" | "cancelled" | "bills" | "expenses" | "drawer" | "khata" | "salary";
 type Need = "pl" | "khata" | "payroll";
@@ -43,7 +44,9 @@ export interface BuilderExtra {
   expenses?: Expense[];
   floats?: CashFloat[];
   khata?: { accounts: KhataAccount[]; entries: KhataEntry[] };
-  payroll?: { people: { id: string; name: string }[]; pays: StaffPay[]; attendance: Attendance[]; entries: PayEntry[] };
+  /** outlets in the restaurant: staff cash pay counts in an outlet only when the person works only there */
+  outletCount?: number;
+  payroll?: { people: { id: string; name: string; outletIds?: string[] }[]; pays: StaffPay[]; attendance: Attendance[]; entries: PayEntry[] };
 }
 const DEFAULT: SectionId[] = ["summary", "days", "methods", "gst", "items", "categories"];
 const SAVE = "restropi.reportSections";
@@ -192,7 +195,7 @@ export function ReportBuilder({
     return {
       days,
       exp: extra?.expenses ? expensesIn(extra.expenses, outletId, f, t) : null,
-      drawer: extra?.expenses ? drawerDays(data.paidList, extra.expenses, extra.floats ?? [], extra.khata?.entries ?? [], outletId, days) : [],
+      drawer: extra?.expenses ? drawerDays(data.paidList, extra.expenses, extra.floats ?? [], extra.khata?.entries ?? [], outletId, days, (d) => (extra.payroll ? staffCashOut(extra.payroll.entries, extra.payroll.people, outletId, extra.outletCount ?? 1, d) : 0)) : [],
       khata: extra?.khata ? khataByGuest(extra.khata.accounts, extra.khata.entries, outletId, f, t) : [],
       salary: extra?.payroll ? salaryRows(extra.payroll.people, extra.payroll.pays, extra.payroll.attendance, extra.payroll.entries, monthsBetween(f, t)) : [],
     };
@@ -306,11 +309,11 @@ export function ReportBuilder({
         sec(
           "Cash drawer by day",
           table(
-            ["Date", "Morning change", "+ Cash from bills", "+ Khata cash", "− Cash expenses", "Should be in drawer"],
-            ex.drawer.map((d) => [dmy(d.day), money(d.opening), money(d.cashBills), money(d.khataCash), money(d.cashSpent), `<b>${money(d.drawer)}</b>`]),
+            ["Date", "Opening cash", "+ Cash sales", "+ Khata cash", "− Cash expenses", "− Cash paid out", "Expected in drawer"],
+            ex.drawer.map((d) => [dmy(d.day), money(d.opening), money(d.cashBills), money(d.khataCash), money(d.cashSpent), money(d.paidOut), `<b>${money(d.drawer)}</b>`]),
             undefined,
             1,
-          ) + `<p class="note">Each day on its own: the morning change is what was put in the drawer that morning. Khata cash is money paid into khata in cash; it is not sales.</p>`,
+          ) + `<p class="note">Each day on its own: the morning change is what was put in the drawer that morning. Khata cash is money paid into khata in cash; it is not sales. Cash paid out is staff salary or advance paid in cash. UPI and card never go in the drawer.</p>`,
         ),
       );
     if (has("khata") && extra?.khata)
@@ -405,7 +408,7 @@ export function ReportBuilder({
       add("Expenses", ["Date / month", "Type", "What for", "Paid by", "Note", "Added by", "Amount (Rs)"], [...ex.exp.rows.map((e) => [e.kind === "daily" ? e.date! : e.month, e.kind === "daily" ? "Daily" : "Monthly", e.category, MODE[e.mode] ?? e.mode, e.note ?? "", e.by, e.amount] as XCell[]), ["Total", "", "", "", "", "", ex.exp.total]]);
       add("Expenses by category", ["Category", "Amount (Rs)"], [...ex.exp.byCategory.map((c) => [c.category, c.amount] as XCell[]), ["Total", ex.exp.total]]);
     }
-    if (has("drawer") && ex.drawer.length) add("Cash drawer by day", ["Date", "Morning change (Rs)", "Cash from bills (Rs)", "Khata cash (Rs)", "Cash expenses (Rs)", "Should be in drawer (Rs)"], ex.drawer.map((d) => [d.day, d.opening, d.cashBills, d.khataCash, d.cashSpent, d.drawer]));
+    if (has("drawer") && ex.drawer.length) add("Cash drawer by day", ["Date", "Opening cash (Rs)", "Cash sales (Rs)", "Khata cash (Rs)", "Cash expenses (Rs)", "Cash paid out (Rs)", "Expected in drawer (Rs)"], ex.drawer.map((d) => [d.day, d.opening, d.cashBills, d.khataCash, d.cashSpent, d.paidOut, d.drawer]));
     if (has("khata") && extra?.khata) add("Khata", ["Guest", "Mobile", "Put on khata (Rs)", "Paid in (Rs)", "Due now (Rs)"], [...ex.khata.map((k) => [k.name, k.phone, k.given, k.paid, k.due] as XCell[]), ["Total", "", sum(ex.khata, (k) => k.given), sum(ex.khata, (k) => k.paid), sum(ex.khata, (k) => Math.max(0, k.due))]]);
     if (has("salary") && extra?.payroll) add("Staff salary", ["Month", "Person", "Days worked", "Salary (Rs)", "Overtime (Rs)", "Bonus (Rs)", "Fine (Rs)", "Advance (Rs)", "To pay (Rs)", "Paid (Rs)", "Due (Rs)"], [...ex.salary.map((r) => [r.month, r.name, r.worked, r.base, r.ot, r.bonus, r.fine, r.advance, r.net, r.paid, r.due] as XCell[]), ["Total", "", "", sum(ex.salary, (r) => r.base), sum(ex.salary, (r) => r.ot), sum(ex.salary, (r) => r.bonus), sum(ex.salary, (r) => r.fine), sum(ex.salary, (r) => r.advance), sum(ex.salary, (r) => r.net), sum(ex.salary, (r) => r.paid), sum(ex.salary, (r) => r.due)]]);
     const blob = xlsxBlob([{ name: "Report", rows }]);
