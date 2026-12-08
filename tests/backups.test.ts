@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A tiny fake of the Supabase admin client: tables with rows, and a storage bucket in memory.
@@ -62,21 +63,31 @@ describe("restaurant backups", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("removes files older than 30 days and keeps newer ones", async () => {
+  it("keeps 7 days in Supabase: removes older files, keeps newer ones", async () => {
     files.set("a/2020-01-01.json", { body: "{}", type: "application/json" });
+    const eight = new Date(Date.now() + 5.5 * 3600_000 - 8 * 86_400_000).toISOString().slice(0, 10);
+    files.set(`a/${eight}.json`, { body: "{}", type: "application/json" });
     const recent = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
     files.set(`a/${recent}.json`, { body: "{}", type: "application/json" });
     await runBackups({ email: false });
     expect(files.has("a/2020-01-01.json")).toBe(false);
+    expect(files.has(`a/${eight}.json`)).toBe(false);
     expect(files.has(`a/${recent}.json`)).toBe(true);
   });
 
-  it("emails every file when asked (Sundays)", async () => {
+  it("emails every file, gzipped, when asked (Sundays without Drive, or the 1st of the month)", async () => {
     const r = await runBackups({ email: true });
     expect(r.emailed).toBe(true);
     expect(sent[0].to).toBe("me@example.com");
     expect(sent[0].attachments?.map((x) => x.filename.split("-")[0])).toEqual(["a", "b"]);
-    expect(JSON.parse(Buffer.from(sent[0].attachments![0].content, "base64").toString()).rid).toBe("a");
+    expect(sent[0].attachments![0].filename).toMatch(/\.json\.gz$/);
+    expect(JSON.parse(gunzipSync(Buffer.from(sent[0].attachments![0].content, "base64")).toString()).rid).toBe("a");
+  });
+
+  it("monthly email goes out even when it is not Sunday", async () => {
+    const r = await runBackups({ email: false, monthly: true });
+    expect(r.emailed).toBe(true);
+    expect(sent[0].subject).toMatch(/monthly/i);
   });
 
   it("lists backups with download links", async () => {
