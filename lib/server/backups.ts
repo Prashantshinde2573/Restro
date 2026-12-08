@@ -1,13 +1,18 @@
 // Restaurant-wise backups (Supabase Free plan has none of its own).
 // Every night each restaurant's data goes to its own file in the private "backups" bucket:
-//   backups/<restaurant id>/<YYYY-MM-DD>.json   — kept 30 days.
-// On Sundays the super admin also gets the files by email, so a copy lives outside Supabase.
+//   backups/<restaurant id>/<YYYY-MM-DD>.json   — kept 7 days, for a quick restore.
+// The same file, gzipped, goes to Google Drive, so a copy lives outside Supabase:
+//   <Drive folder>/<2026-W50 (08–14 Dec)>/<Restaurant name> · <YYYY-MM-DD>.json.gz
+// On the 1st of every month the files also go by email; while Drive is not set up, on Sundays
+// too. If Drive fails, the super admin gets an email that night.
 import { admin } from "./supabase-admin";
 import { env, FROM_SUPPORT, log } from "./env";
 import { sendEmail } from "./resend";
+import { gzipSync } from "node:zlib";
+import { driveReady, saveToDrive, weekName } from "./gdrive";
 
 const BUCKET = "backups";
-const KEEP_DAYS = 30;
+const KEEP_DAYS = 7;
 const TABLES = ["outlets", "members", "categories", "menu_items", "dining_tables", "orders", "guests", "feedback", "stock_items", "coupons", "activity", "waiter_calls", "attendance", "staff_pay", "pay_entries", "expenses", "cash_floats", "khata_accounts", "khata_entries"] as const;
 
 const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10); // India date
@@ -47,7 +52,7 @@ async function prune(rid: string) {
 }
 
 /** Back up every restaurant. Returns what was saved; never throws for one bad restaurant. */
-export async function runBackups({ email }: { email: boolean }) {
+export async function runBackups({ email, monthly = false }: { email: boolean; monthly?: boolean }) {
   const db = admin();
   const { data: list, error } = await db.from("restaurants").select("id").order("id");
   if (error) throw new Error(error.message);
@@ -61,21 +66,53 @@ export async function runBackups({ email }: { email: boolean }) {
       failed.push({ rid: r.id, reason: (e as Error).message.slice(0, 200) });
     }
   }
+  // off-site copy: Google Drive, one folder per week
+  let drive: { saved: number; failed: string[] } | null = null;
+  if (driveReady() && done.length) {
+    drive = { saved: 0, failed: [] };
+    try {
+      const day = today();
+      const week = weekName(day);
+      for (const d of done) {
+        try {
+          const safe = d.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || d.rid;
+          await saveToDrive(week, `${safe} · ${day}.json.gz`, gzipSync(Buffer.from(d.body)));
+          drive.saved++;
+        } catch (e) {
+          drive.failed.push(`${d.rid}: ${(e as Error).message.slice(0, 120)}`);
+        }
+      }
+    } catch (e) {
+      drive.failed.push(`all: ${(e as Error).message.slice(0, 160)}`);
+    }
+    if (drive.failed.length && env.resendKey) {
+      await sendEmail({
+        from: FROM_SUPPORT,
+        to: env.notifyEmail,
+        subject: `Restropi backup to Google Drive failed · ${today()}`,
+        text: `Saved in Supabase, but not on Google Drive:\n${drive.failed.join("\n")}\n\nCheck the Drive script is still deployed and its secret matches GDRIVE_SCRIPT_SECRET.`,
+        html: `<p>Saved in Supabase, but not on Google Drive:</p><ul>${drive.failed.map((f) => `<li>${f.replace(/</g, "&lt;")}</li>`).join("")}</ul><p>Check the Drive script is still deployed and its secret matches GDRIVE_SCRIPT_SECRET.</p>`,
+        tag: "backup",
+      });
+    }
+  }
   let emailed = false;
-  if (email && done.length && env.resendKey) {
+  // email copy: on the 1st of every month, and on Sundays while Drive is not set up (gzipped files)
+  if ((monthly || (email && !driveReady())) && done.length && env.resendKey) {
+    const what = monthly ? "Monthly" : "Weekly";
     const res = await sendEmail({
       from: FROM_SUPPORT,
       to: env.notifyEmail,
-      subject: `Restropi backups · ${today()} · ${done.length} restaurants`,
-      text: `Weekly copy of every restaurant's data (${done.length} files attached).${failed.length ? `\nFailed: ${failed.map((f) => f.rid).join(", ")}` : ""}`,
-      html: `<p>Weekly copy of every restaurant's data: ${done.length} files attached. Keep this email.</p>${failed.length ? `<p><b>Failed:</b> ${failed.map((f) => f.rid).join(", ")}</p>` : ""}`,
+      subject: `Restropi ${what.toLowerCase()} backup · ${today()} · ${done.length} restaurants`,
+      text: `${what} copy of every restaurant's data (${done.length} gzipped files attached).${failed.length ? `\nFailed: ${failed.map((f) => f.rid).join(", ")}` : ""}`,
+      html: `<p>${what} copy of every restaurant's data: ${done.length} gzipped files attached. Keep this email.</p>${failed.length ? `<p><b>Failed:</b> ${failed.map((f) => f.rid).join(", ")}</p>` : ""}`,
       tag: "backup",
-      attachments: done.map((d) => ({ filename: `${d.rid}-${today()}.json`, content: Buffer.from(d.body).toString("base64") })),
+      attachments: done.map((d) => ({ filename: `${d.rid}-${today()}.json.gz`, content: gzipSync(Buffer.from(d.body)).toString("base64") })),
     });
     emailed = res.ok;
   }
-  const summary = { saved: done.map(({ rid, bytes }) => ({ rid, bytes })), failed, emailed };
-  log("backup.done", { saved: done.length, failed: failed.length, emailed });
+  const summary = { saved: done.map(({ rid, bytes }) => ({ rid, bytes })), failed, emailed, drive };
+  log("backup.done", { saved: done.length, failed: failed.length, emailed, drive: drive ? drive.saved : "off" });
   return summary;
 }
 

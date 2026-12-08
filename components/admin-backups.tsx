@@ -1,6 +1,6 @@
 "use client";
 
-// Super admin: every restaurant's nightly backup files (kept 30 days), with download links.
+// Super admin: every restaurant's nightly backup files (kept 7 days; a gzipped copy also goes to Google Drive), with download links.
 import { useEffect, useState } from "react";
 import { Button, Sheet } from "./ui";
 import { adminBackups, type BackupList } from "@/lib/cloud";
@@ -41,7 +41,7 @@ export function BackupsSheet({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Sheet open={open} onClose={onClose} title="Backups" wide>
       <div className="space-y-3">
-        <p className="text-[14px] text-muted">Every night at 3 AM each restaurant&apos;s data is saved to its own file, kept 30 days. On Sundays a copy is also emailed to you. Menu photos are not in these files.</p>
+        <p className="text-[14px] text-muted">Every night at 3 AM each restaurant&apos;s data is saved to its own file, kept here 7 days. A copy also goes to Google Drive, in a folder for each week, and on the 1st of every month a copy is emailed to you. Menu photos are not in these files.</p>
         <div className="flex gap-2">
           <Button size="sm" variant="tinted" onClick={runNow} disabled={busy}>{busy ? "Backing up…" : "Back up now"}</Button>
           <Button size="sm" variant="tinted" onClick={load}>Refresh</Button>
