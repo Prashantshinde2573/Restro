@@ -1,7 +1,7 @@
 // Super admin: list the restaurant backups (with download links), or take one now.
 import { env } from "@/lib/server/env";
 import { json, sameSite } from "@/lib/server/http";
-import { listBackups, runBackups } from "@/lib/server/backups";
+import { clearOldBackups, listBackups, runBackups } from "@/lib/server/backups";
 import { caller, isPlatformAdmin } from "@/lib/server/supabase-admin";
 
 export const runtime = "nodejs";
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
   if (!sameSite(req)) return json({ error: "Forbidden" }, 403);
   const no = await allowed(req);
   if (no) return no;
+  const body = (await req.json().catch(() => ({}))) as { action?: string };
+  if (body.action === "clear") return json({ ok: true, removed: await clearOldBackups() });
   const r = await runBackups({ email: false });
   return json({ ok: true, saved: r.saved.length, failed: r.failed });
 }

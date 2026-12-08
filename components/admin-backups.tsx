@@ -38,6 +38,23 @@ export function BackupsSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   };
 
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearOld = async () => {
+    setConfirmClear(false);
+    setBusy(true);
+    setNote("");
+    setErr("");
+    try {
+      const r = (await adminBackups("clear")) as { removed?: number };
+      setNote(`Deleted ${r.removed ?? 0} old backup file${r.removed === 1 ? "" : "s"}. Today's backups and the Google Drive copies are kept.`);
+      load();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Sheet open={open} onClose={onClose} title="Backups" wide>
       <div className="space-y-3">
@@ -45,7 +62,17 @@ export function BackupsSheet({ open, onClose }: { open: boolean; onClose: () => 
         <div className="flex gap-2">
           <Button size="sm" variant="tinted" onClick={runNow} disabled={busy}>{busy ? "Backing up…" : "Back up now"}</Button>
           <Button size="sm" variant="tinted" onClick={load}>Refresh</Button>
+          <Button size="sm" variant="tinted" onClick={() => setConfirmClear(true)} disabled={busy}>Delete old backups</Button>
         </div>
+        {confirmClear && (
+          <div className="rounded-group bg-[#FEF3F2] p-3 text-[14px]">
+            <p className="font-medium text-[#B42318]">Delete every backup here except today&apos;s? This cannot be undone. Google Drive copies are not touched.</p>
+            <div className="mt-2 flex gap-2">
+              <Button size="sm" variant="danger" onClick={clearOld}>Delete</Button>
+              <Button size="sm" variant="tinted" onClick={() => setConfirmClear(false)}>Cancel</Button>
+            </div>
+          </div>
+        )}
         {note && <p className="text-[14px] font-medium text-jade">{note}</p>}
         {err && <p className="text-[14px] font-medium text-[#B42318]">{err}</p>}
         {!rows && !err && <p className="text-[14px] text-muted">Loading…</p>}
