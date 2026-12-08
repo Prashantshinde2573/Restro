@@ -1,9 +1,10 @@
+import { gunzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A tiny fake of the Supabase admin client: tables with rows, and a storage bucket in memory.
 const rows: Record<string, Record<string, unknown>[]> = {};
 const files = new Map<string, { body: string; type: string }>();
-const sent: { to: unknown; attachments?: { filename: string; content: string }[] }[] = [];
+const sent: { to: unknown; subject?: string; attachments?: { filename: string; content: string }[] }[] = [];
 
 function query(table: string) {
   let list = [...(rows[table] ?? [])];
@@ -23,9 +24,11 @@ const storage = {
       files.set(path, { body: await blob.text(), type: o.contentType });
       return { error: null };
     },
-    list: async (prefix: string) => ({
-      data: [...files.keys()].filter((k) => k.startsWith(prefix + "/")).map((k) => ({ name: k.slice(prefix.length + 1), metadata: { size: files.get(k)!.body.length } })),
-    }),
+    // like Supabase: the top level lists folders (id null), a folder lists its files
+    list: async (prefix: string) =>
+      prefix === ""
+        ? { data: [...new Set([...files.keys()].map((k) => k.split("/")[0]))].map((name) => ({ name, id: null })) }
+        : { data: [...files.keys()].filter((k) => k.startsWith(prefix + "/")).map((k) => ({ name: k.slice(prefix.length + 1), id: "f", metadata: { size: files.get(k)!.body.length } })) },
     remove: async (paths: string[]) => (paths.forEach((p) => files.delete(p)), { error: null }),
     createSignedUrl: async (p: string) => ({ data: { signedUrl: "https://x/" + p } }),
   }),
@@ -34,7 +37,7 @@ vi.mock("@/lib/server/supabase-admin", () => ({ admin: () => ({ from: query, sto
 vi.mock("@/lib/server/env", () => ({ env: { resendKey: "k", notifyEmail: "me@example.com" }, FROM_SUPPORT: "Restropi <s@x>", log: () => {} }));
 vi.mock("@/lib/server/resend", () => ({ sendEmail: async (m: (typeof sent)[number]) => (sent.push(m), { ok: true, id: "1" }) }));
 
-import { listBackups, runBackups } from "@/lib/server/backups";
+import { clearOldBackups, listBackups, runBackups } from "@/lib/server/backups";
 
 describe("restaurant backups", () => {
   beforeEach(() => {
@@ -62,21 +65,47 @@ describe("restaurant backups", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("removes files older than 30 days and keeps newer ones", async () => {
+  it("keeps 7 days in Supabase: removes older files, keeps newer ones", async () => {
     files.set("a/2020-01-01.json", { body: "{}", type: "application/json" });
+    const eight = new Date(Date.now() + 5.5 * 3600_000 - 8 * 86_400_000).toISOString().slice(0, 10);
+    files.set(`a/${eight}.json`, { body: "{}", type: "application/json" });
     const recent = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
     files.set(`a/${recent}.json`, { body: "{}", type: "application/json" });
     await runBackups({ email: false });
     expect(files.has("a/2020-01-01.json")).toBe(false);
+    expect(files.has(`a/${eight}.json`)).toBe(false);
     expect(files.has(`a/${recent}.json`)).toBe(true);
   });
 
-  it("emails every file when asked (Sundays)", async () => {
+  it("emails every file, gzipped, when asked (Sundays without Drive, or the 1st of the month)", async () => {
     const r = await runBackups({ email: true });
     expect(r.emailed).toBe(true);
     expect(sent[0].to).toBe("me@example.com");
     expect(sent[0].attachments?.map((x) => x.filename.split("-")[0])).toEqual(["a", "b"]);
-    expect(JSON.parse(Buffer.from(sent[0].attachments![0].content, "base64").toString()).rid).toBe("a");
+    expect(sent[0].attachments![0].filename).toMatch(/\.json\.gz$/);
+    expect(JSON.parse(gunzipSync(Buffer.from(sent[0].attachments![0].content, "base64")).toString()).rid).toBe("a");
+  });
+
+  it("removes the backups of restaurants that no longer exist", async () => {
+    files.set("gone/2026-12-01.json", { body: "{}", type: "application/json" });
+    await runBackups({ email: false });
+    expect([...files.keys()].some((k) => k.startsWith("gone/"))).toBe(false);
+    expect([...files.keys()].filter((k) => k.startsWith("a/"))).toHaveLength(1);
+  });
+
+  it("super admin clear: keeps only today's files", async () => {
+    await runBackups({ email: false });
+    files.set("a/2026-01-01.json", { body: "{}", type: "application/json" });
+    files.set("gone/2026-12-01.json", { body: "{}", type: "application/json" });
+    const removed = await clearOldBackups();
+    expect(removed).toBe(2);
+    expect([...files.keys()].sort()).toHaveLength(2);
+  });
+
+  it("monthly email goes out even when it is not Sunday", async () => {
+    const r = await runBackups({ email: false, monthly: true });
+    expect(r.emailed).toBe(true);
+    expect(sent[0].subject).toMatch(/monthly/i);
   });
 
   it("lists backups with download links", async () => {

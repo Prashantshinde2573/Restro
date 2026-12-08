@@ -51,6 +51,40 @@ async function prune(rid: string) {
   return old.length;
 }
 
+/** Every file in the bucket, as "<folder>/<name>". */
+async function allFiles() {
+  const db = admin();
+  const { data: dirs } = await db.storage.from(BUCKET).list("", { limit: 1000 });
+  const out: string[] = [];
+  for (const d of dirs ?? []) {
+    if (d.id) continue; // a file at the top (none expected), not a folder
+    const { data } = await db.storage.from(BUCKET).list(d.name, { limit: 1000 });
+    for (const f of data ?? []) out.push(`${d.name}/${f.name}`);
+  }
+  return out;
+}
+
+async function removeAll(paths: string[]) {
+  const db = admin();
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await db.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error(`remove: ${error.message}`);
+  }
+  return paths.length;
+}
+
+/** Backups of restaurants that no longer exist: nothing else ever removes them. */
+async function pruneGone(live: Set<string>) {
+  const gone = (await allFiles()).filter((p) => !live.has(p.split("/")[0]));
+  return gone.length ? removeAll(gone) : 0;
+}
+
+/** Super admin: delete every backup in Supabase except today's (Drive copies stay). */
+export async function clearOldBackups() {
+  const keep = `/${today()}.json`;
+  return removeAll((await allFiles()).filter((p) => !p.endsWith(keep)));
+}
+
 /** Back up every restaurant. Returns what was saved; never throws for one bad restaurant. */
 export async function runBackups({ email, monthly = false }: { email: boolean; monthly?: boolean }) {
   const db = admin();
@@ -65,6 +99,11 @@ export async function runBackups({ email, monthly = false }: { email: boolean; m
     } catch (e) {
       failed.push({ rid: r.id, reason: (e as Error).message.slice(0, 200) });
     }
+  }
+  try {
+    await pruneGone(new Set((list ?? []).map((r) => r.id)));
+  } catch (e) {
+    log("backup.prune_gone_failed", { reason: (e as Error).message.slice(0, 160) });
   }
   // off-site copy: Google Drive, one folder per week
   let drive: { saved: number; failed: string[] } | null = null;
