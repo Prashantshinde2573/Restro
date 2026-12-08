@@ -14,6 +14,27 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-08-photos",
+    date: "2026-12-08",
+    tag: "better",
+    title: { en: "Big photos upload without trouble", mr: "मोठे फोटो सहज upload होतात", hi: "बड़ी फोटो आसानी से upload होती हैं" },
+    points: {
+      en: [
+        "Dish and profile photos of 5–10 MB are made small on your phone before upload, so they go up fast and the menu opens quickly.",
+        "If a photo can't be used, you now see a clear message and what to do (pick another photo or add a screenshot).",
+      ],
+      mr: [
+        "5–10 MB चे dish आणि profile फोटो upload आधी phone मध्येच लहान होतात, त्यामुळे पटकन upload होतात आणि menu लवकर उघडतो.",
+        "एखादा फोटो वापरता आला नाही तर आता स्पष्ट message दिसतो आणि काय करायचे ते (दुसरा फोटो किंवा screenshot).",
+      ],
+      hi: [
+        "5–10 MB की dish और profile फोटो upload से पहले phone में ही छोटी हो जाती हैं, इसलिए जल्दी upload होती हैं और menu जल्दी खुलता है.",
+        "कोई फोटो इस्तेमाल न हो सके तो अब साफ़ message दिखता है और क्या करना है (दूसरी फोटो या screenshot).",
+      ],
+    },
+    href: "/app/menu",
+  },
+  {
     id: "2026-12-07-khata",
     date: "2026-12-07",
     tag: "new",

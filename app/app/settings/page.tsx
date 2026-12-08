@@ -449,7 +449,8 @@ function Export() {
 /* ---------------- your profile photo ---------------- */
 /** Crop to a square in the middle and shrink, so a profile photo stays small. */
 async function squarePhoto(file: File, side = 320): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error("This photo couldn't be used. Pick another photo, or take a screenshot of it and add that.");
   const s = Math.min(bmp.width, bmp.height);
   const c = document.createElement("canvas");
   c.width = c.height = Math.min(side, s);
@@ -523,7 +524,8 @@ function ProfileCard({ me, subtitle }: { me: Member; subtitle: string }) {
       memberActions.setPhoto(me.id, url);
       toast(L("Profile photo updated"));
     } catch (e) {
-      toast(L("Couldn't upload the photo: {0}", (e as Error).message));
+      const m = (e as Error).message;
+      toast(m.startsWith("This photo") ? L(m) : L("Couldn't upload the photo. Check the internet and try again."));
     } finally {
       setBusy(false);
     }

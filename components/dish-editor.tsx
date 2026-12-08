@@ -8,16 +8,30 @@ import type { OptionGroup, Size } from "@/lib/types";
 import { uploadMenuPhoto } from "@/lib/cloud";
 import { Hint } from "@/components/ui";
 
-/** Shrink a photo on the phone before uploading: max 1200 px, JPEG. */
+/** Biggest photo we send (the storage bucket refuses anything over 2 MB). */
+const MAX_BYTES = 1.5 * 1024 * 1024;
+export class PhotoError extends Error {}
+
+/** Shrink a photo on the phone before uploading: max 1200 px, JPEG. A 5–10 MB camera photo
+ *  becomes ~100–300 KB. If it is still too big, try smaller; if the phone can't open it
+ *  (e.g. an iPhone HEIC photo on a computer), say so in plain words. */
 async function shrink(file: File, maxSide = 1200): Promise<Blob> {
   const bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) return file;
-  const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res) => c.toBlob((b) => res(b ?? file), "image/jpeg", 0.82));
+  if (!bmp) {
+    // can't read it here: send it as it is only if it's a small JPEG/PNG/WebP
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= MAX_BYTES) return file;
+    throw new PhotoError("This photo couldn't be used. Pick another photo, or take a screenshot of it and add that.");
+  }
+  for (const [side, q] of [[maxSide, 0.82], [1000, 0.75], [800, 0.7]] as const) {
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", q));
+    if (blob && blob.size <= MAX_BYTES) return blob;
+  }
+  throw new PhotoError("This photo is too big. Pick another photo.");
 }
 
 /**
@@ -43,7 +57,7 @@ export function PhotoUploader({ photos, onChange, max = 6 }: { photos: string[];
         latest.current = [...latest.current, url];
         onChange(latest.current);
       } catch (e) {
-        setErr(`Couldn't upload a photo: ${(e as Error).message}`);
+        setErr(e instanceof PhotoError ? L(e.message) : `${L("Couldn't upload the photo. Check the internet and try again.")}`);
       } finally {
         setBusy((n) => n - 1);
       }
