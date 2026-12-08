@@ -129,6 +129,7 @@ export default function PrivacyPage() {
                   <li><b>Vercel</b>: website and app hosting, and privacy-friendly visit statistics (Vercel Web Analytics, which uses no cookies).</li>
                   <li><b>Google</b>: Google Analytics and Google Tag Manager on our website (only with your consent), and Google&apos;s AI service to read menu photos that a restaurant uploads.</li>
                   <li><b>Razorpay</b>: Restropi plan payments, and online payments from the table into the restaurant&apos;s own Razorpay account.</li>
+                  <li><b>Google Drive</b>: a private copy of the nightly backups.</li>
                   <li><b>Resend</b>: sending emails, such as reports, data backups, sign-in codes and password resets.</li>
                   <li><b>WhatsApp</b>: when you tap a WhatsApp button, the message opens in your own WhatsApp app and is sent by you. With the WhatsApp API (Pro plan), messages go through Meta&apos;s WhatsApp Business Platform from the restaurant&apos;s own number.</li>
                 </ul>
@@ -181,13 +182,13 @@ export default function PrivacyPage() {
               </Sec>
 
               <Sec id="where" n={6} title="Where it is stored">
-                <p>Restaurant data (orders, bills, khata, staff, expenses) is stored in a database in Mumbai, India, and the app&apos;s servers run in Mumbai. Some providers listed above (email, analytics, AI menu reading) may process data outside India.</p>
+                <p>Restaurant data (orders, bills, khata, staff, expenses) is stored in a database in Mumbai, India, and the app&apos;s servers run in Mumbai. Some providers listed above (email, analytics, AI menu reading, backup copies on Google Drive) may process or store data outside India.</p>
               </Sec>
 
               <Sec id="keep" n={7} title="How long we keep it">
                 <ul>
                   <li>Account, restaurant, order and bill data: for as long as the restaurant&apos;s account is active. If a plan ends, the data stays so the restaurant can renew or export it. When a restaurant asks us to delete its account, we delete its data within 30 days, except what tax and accounting law requires us to keep.</li>
-                  <li>Backups: each restaurant&apos;s data is backed up every night and each backup is kept for 30 days.</li>
+                  <li>Backups: each restaurant&apos;s data is backed up every night and each backup is kept for 7 days. A copy of each backup is also kept in Restropi&apos;s private Google Drive.</li>
                   <li>Demo and call-back requests: up to 24 months, unless you become a customer.</li>
                   <li>Analytics data: as set in our Google Analytics account, at most 14 months.</li>
                 </ul>

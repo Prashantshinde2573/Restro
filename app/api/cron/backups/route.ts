@@ -31,8 +31,10 @@ export async function GET(req: Request) {
     log("posters.cron_failed", { reason: (e as Error).message.slice(0, 160) });
   }
   try {
-    const sunday = new Date(Date.now() + 5.5 * 3600_000).getUTCDay() === 0;
-    return json({ ok: true, ...(await runBackups({ email: sunday })), posters });
+    const india = new Date(Date.now() + 5.5 * 3600_000);
+    const sunday = india.getUTCDay() === 0;
+    const monthly = india.getUTCDate() === 1;
+    return json({ ok: true, ...(await runBackups({ email: sunday, monthly })), posters });
   } catch (e) {
     log("backup.cron_failed", { reason: (e as Error).message.slice(0, 160) });
     return json({ error: "failed" }, 500);

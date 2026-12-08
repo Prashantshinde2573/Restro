@@ -131,7 +131,7 @@ export default function TermsPage() {
                 <ul>
                   <li>Your restaurant&apos;s data belongs to you. We use it only to run Restropi for you, as explained in our <a href="/privacy" className={link}>Privacy policy</a>.</li>
                   <li>You can download it any time from Settings → Export your data.</li>
-                  <li>We back up each restaurant&apos;s data every night and keep each backup for 30 days. Still, keep your own copies of anything important.</li>
+                  <li>We back up each restaurant&apos;s data every night and keep a copy outside the app as well. Still, keep your own copies of anything important.</li>
                 </ul>
               </Sec>
 
