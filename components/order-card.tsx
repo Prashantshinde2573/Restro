@@ -26,7 +26,7 @@ export function orderKind(o: Order) {
   return { icon: UtensilsCrossed, label: "Dine-in", cls: "bg-jade-soft text-jade-deep" };
 }
 
-const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold";
+const pill = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold";
 
 /** "2× Butter Naan, 1× Paneer Tikka" — dishes still to come first; done ones only when nothing is left. */
 function dishLine(o: Order) {
@@ -65,7 +65,7 @@ function ChargeButton({ a, small }: { a: NonNullable<Step>; small?: boolean }) {
     <button
       onClick={(e) => { e.stopPropagation(); a.onClick(); }}
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-surface font-semibold text-ink ring-1 ring-inset ring-ink/15 transition hover:bg-sunken active:scale-[.97]",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-surface font-semibold text-ink ring-1 ring-inset ring-ink/15 transition hover:bg-sunken active:scale-[.97]",
         small ? "h-8 px-2.5 text-[12.5px]" : "h-9 px-3 text-[13.5px]",
       )}
     >
@@ -97,7 +97,7 @@ function StepButton({ a, small }: { a: NonNullable<Step>; small?: boolean }) {
     <button
       onClick={(e) => { e.stopPropagation(); a.onClick(); }}
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] font-semibold transition active:scale-[.97]",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-semibold transition active:scale-[.97]",
         small ? "h-8 px-2.5 text-[12.5px]" : "h-9 px-3 text-[13.5px]",
         a.tone === "dark" ? "bg-ink text-canvas hover:bg-ink/90" : "bg-jade text-white hover:bg-jade-deep",
       )}
