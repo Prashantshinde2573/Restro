@@ -120,7 +120,7 @@ export function Button({ variant = "primary", size = "md", className, ...rest }:
     <button
       {...rest}
       className={clsx(
-        "inline-flex select-none items-center justify-center gap-2 rounded-ctl font-semibold transition active:scale-[.98] disabled:opacity-40 disabled:active:scale-100",
+        "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-ctl font-semibold transition active:scale-[.98] disabled:opacity-40 disabled:active:scale-100",
         size === "sm" && "h-10 px-4 text-[14px]",
         size === "md" && "h-11 px-5 text-[15px]",
         size === "lg" && "h-14 px-6 text-[17px]",
