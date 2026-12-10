@@ -32,9 +32,10 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "w
   { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
   { path: "/terms", priority: 0.2, changeFrequency: "yearly" },
 ];
-/** Not for search engines: the app, guest QR pages, sign-in, admin and print pages.
+/** Not for search engines: the app, guest QR pages, admin and print pages.
+ *  Sign-in is NOT blocked: the website links to it, and its own noindex tag keeps it out of Google.
  *  "/app$" + "/app/" rather than "/app", which would also block /apple-icon.png. */
-export const PRIVATE_PATHS = ["/app$", "/app/", "/admin", "/order/", "/login", "/print/", "/api/"];
+export const PRIVATE_PATHS = ["/app$", "/app/", "/admin", "/order/", "/print/", "/api/"];
 
 /** Link-preview tags for one page (a page's openGraph replaces the site-wide one, so repeat the basics). */
 export function pageMeta(path: string, title: string, description: string) {
