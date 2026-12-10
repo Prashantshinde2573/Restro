@@ -3,7 +3,7 @@
 import { L } from "@/lib/i18n";
 // One order as a card: where it is, what's in it, its stage, and the one next step.
 import clsx from "clsx";
-import { Bike, Check, ChefHat, Clock3, CookingPot, Gift, HandPlatter, QrCode, ShoppingBag, Ticket, UtensilsCrossed, Wallet } from "lucide-react";
+import { Bike, Check, CheckCheck, ChefHat, Clock3, CookingPot, Gift, HandPlatter, QrCode, ShoppingBag, Ticket, UtensilsCrossed, Wallet } from "lucide-react";
 import type { Order } from "@/lib/types";
 import { inr, minutesSince, clock } from "@/lib/format";
 import { methodLabel, orderActions, payingOnline, readyToServe } from "@/lib/live";
@@ -74,6 +74,23 @@ function ChargeButton({ a, small }: { a: NonNullable<Step>; small?: boolean }) {
   );
 }
 
+/** Skip cooking and ready: one tap marks the order served. Icon only, so the card stays the same size. */
+function SkipButton({ a, small }: { a: NonNullable<Step>; small?: boolean }) {
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); a.onClick(); }}
+      aria-label={L(a.label)}
+      title={L(a.label)}
+      className={clsx(
+        "inline-flex shrink-0 items-center justify-center rounded-[10px] bg-surface text-ink ring-1 ring-inset ring-ink/15 transition hover:bg-sunken active:scale-[.97]",
+        small ? "h-8 w-8" : "h-9 w-9",
+      )}
+    >
+      <CheckCheck size={small ? 15 : 16} />
+    </button>
+  );
+}
+
 function StepButton({ a, small }: { a: NonNullable<Step>; small?: boolean }) {
   const I = a.label.startsWith("Accept") ? Check : a.label.startsWith("Mark cooking") ? CookingPot : a.label.startsWith("Mark ready") ? ChefHat : a.label.startsWith("Mark served") ? HandPlatter : Wallet;
   return (
@@ -125,6 +142,7 @@ export function OrderCard({
   onOpen,
   action,
   charge,
+  skip,
 }: {
   o: Order;
   where: string;
@@ -134,6 +152,8 @@ export function OrderCard({
   action?: { label: string; onClick: () => void; tone?: "primary" | "dark" } | null;
   /** take the bill now, before the food is served */
   charge?: Step;
+  /** jump straight to served (from accepted or cooking) */
+  skip?: Step;
 }) {
   const k = orderKind(o);
   const mins = minutesSince(o.createdAt);
@@ -178,6 +198,7 @@ export function OrderCard({
           </span>
         </div>
         {charge && <ChargeButton a={charge} />}
+        {skip && <SkipButton a={skip} />}
         {action && <StepButton a={action} />}
       </div>
     </article>
@@ -198,6 +219,7 @@ export function BillGroupCard({
   onOpen,
   actionOf,
   charge,
+  skipOf,
 }: {
   orders: Order[];
   where: string;
@@ -206,6 +228,8 @@ export function BillGroupCard({
   actionOf: (o: Order) => Step;
   /** take the bill now, before everything is served */
   charge?: Step;
+  /** jump one order straight to served */
+  skipOf?: (o: Order) => Step;
 }) {
   const first = [...orders].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const k = orderKind(first[0]);
@@ -235,12 +259,14 @@ export function BillGroupCard({
           const t = TONE[o.payClaim && live ? "new" : o.status] ?? TONE.served;
           const step = actionOf(o);
           const own = step && !isBillStep(step) ? step : null;
+          const skip = own && skipOf ? skipOf(o) : null;
           return (
             <div key={o.id} role="button" tabIndex={0} onClick={() => onOpen(o)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(o); }} className="cursor-pointer px-2.5 py-2">
               <div className="flex items-center gap-2">
                 <span className="shrink-0 text-[12px] font-semibold text-faint tnum">#{o.number || "—"}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px]">{dishLine(o)}</span>
                 <span className={clsx(pill, "shrink-0", t.chip)}>{o.payClaim && live ? L("Paid?") : L(STAGE_LABEL[o.status])}</span>
+                {skip && <SkipButton a={skip} small />}
                 {own && <StepButton a={own} small />}
               </div>
               <ReadyRow o={o} small />

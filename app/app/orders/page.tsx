@@ -122,6 +122,12 @@ export default function OrdersPage() {
     return null;
   };
 
+  /** After accept: one tap skips cooking and ready, straight to served. */
+  const skipStep = (o: Order): Step => {
+    if (o.payClaim || payingOnline(o) || (o.status !== "accepted" && o.status !== "preparing")) return null;
+    return { label: "Straight to served", onClick: () => setStatus(o, "served", pickup(o) ? `Token ${o.number} picked up` : "Marked served") };
+  };
+
   /** Charge before it is served (served ones already show Charge as their step). */
   const earlyCharge = (o: Order): Step => {
     if (!chargeable(o) || o.status === "served") return null;
@@ -176,6 +182,7 @@ export default function OrdersPage() {
                   onOpen={() => setSelId(g[0].id)}
                   action={nextStep(g[0])}
                   charge={earlyCharge(g[0])}
+                  skip={skipStep(g[0])}
                 />
               ) : (
                 <BillGroupCard
@@ -185,6 +192,7 @@ export default function OrdersPage() {
                   total={g.reduce((s, o) => s + (o.status === "paid" ? paidSum(o.payments ?? []) : billOf(o)), 0)}
                   onOpen={(o) => setSelId(o.id)}
                   actionOf={nextStep}
+                  skipOf={skipStep}
                   charge={g.map(earlyCharge).find(Boolean) ?? null}
                 />
               ),
