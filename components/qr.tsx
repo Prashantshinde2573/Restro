@@ -12,8 +12,8 @@ export function ScanQr({ value, size = 200, label = "QR code", className, logo =
     // High error correction so the Restropi "R" in the middle never stops it scanning
     const qr = QRCode.create(value, { errorCorrectionLevel: logo ? "H" : "M" });
     const n = qr.modules.size;
-    // leave the middle empty for the logo (about 22% of the width)
-    const hole = logo ? Math.ceil(n * 0.22) | 1 : 0;
+    // leave the middle empty for the logo (about 15% of the width)
+    const hole = logo ? Math.ceil(n * 0.15) | 1 : 0;
     const h0 = Math.floor((n - hole) / 2);
     let d = "";
     for (let y = 0; y < n; y++) {
