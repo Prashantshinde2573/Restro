@@ -1128,6 +1128,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Staff attendance and salary": ["स्टाफ हजेरी आणि पगार", "स्टाफ हाज़िरी और वेतन"],
   "Staff attendance and salary (approve days, pay)": ["स्टाफ हजेरी आणि पगार (दिवस मंजूर करा, पगार द्या)", "स्टाफ हाज़िरी और वेतन (दिन मंज़ूर करें, वेतन दें)"],
   "Members": ["सदस्य", "सदस्य"],
+  "Straight to served": ["थेट served करा", "सीधे served करें"],
   "This photo couldn't be used. Pick another photo, or take a screenshot of it and add that.": ["हा फोटो वापरता आला नाही. दुसरा फोटो निवडा, किंवा त्याचा screenshot घेऊन तो टाका.", "यह फोटो इस्तेमाल नहीं हो सका. दूसरी फोटो चुनें, या उसका screenshot लेकर वह डालें."],
   "This photo is too big. Pick another photo.": ["हा फोटो खूप मोठा आहे. दुसरा फोटो निवडा.", "यह फोटो बहुत बड़ी है. दूसरी फोटो चुनें."],
   "Couldn't upload the photo. Check the internet and try again.": ["फोटो upload झाला नाही. Internet तपासा आणि पुन्हा करा.", "फोटो upload नहीं हुई. Internet जाँचें और फिर से करें."],
