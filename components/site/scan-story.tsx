@@ -63,7 +63,7 @@ function GuestScreen() {
         <div className="px-4 pt-[34px]">
           <div className="flex items-center justify-between">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/restropi-logo-dark.png" alt="" width={597} height={180} className="h-[24px] w-auto" />
+            <img src="/brand/restropi-logo-dark.png" alt="Restropi" width={597} height={180} className="h-[24px] w-auto" />
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#14201b] px-2.5 py-1 text-[12px] font-semibold text-white">Table T1</span>
               <svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M4 10h20M10 18h14" /></svg>
@@ -86,7 +86,7 @@ function GuestScreen() {
               <div key={m.name} className="overflow-hidden rounded-[16px] bg-white ring-1 ring-[#e2e4df]/70">
                 <div className="relative aspect-[4/3]" style={{ background: m.tint }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.img} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={m.img} alt={m.name} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="absolute inset-0 h-full w-full object-cover" />
                   {m.tag && <span className="absolute left-1.5 top-1.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-bold">{m.tag}</span>}
                 </div>
                 <div className="px-2.5 pb-2.5 pt-2">
@@ -129,7 +129,7 @@ function FeatureCard({ f, className }: { f: (typeof FEATURES)[number]; className
         <div className="relative h-[118px] w-[70px] shrink-0 overflow-hidden rounded-[12px] ring-1 ring-white/10"><GuestScreen /></div>
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={f.img} alt="" loading="lazy" width={585} height={996} className="h-[118px] w-[70px] shrink-0 rounded-[12px] object-cover object-top ring-1 ring-white/10" />
+        <img src={f.img} alt={`Restropi app: ${f.t}`} loading="lazy" width={585} height={996} className="h-[118px] w-[70px] shrink-0 rounded-[12px] object-cover object-top ring-1 ring-white/10" />
       )}
       <div className="min-w-0">
         <div className="text-[12px] font-semibold tracking-[.14em] text-jade-soft/70">{f.n}</div>
@@ -164,7 +164,7 @@ function Phone({ className }: { className?: string }) {
         {/* the camera */}
         <div data-camera className="absolute inset-0 flex items-center justify-center bg-[#101614]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/site/app/qr.webp" alt="" width={480} height={480} className="w-[58%] rounded-[6px] opacity-90" />
+          <img src="/site/app/qr.webp" alt="Table QR code to open the menu" width={480} height={480} className="w-[58%] rounded-[6px] opacity-90" />
           <div data-frame className="absolute left-1/2 top-1/2 aspect-square w-[72%] -translate-x-1/2 -translate-y-1/2">
             {["left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-[14px]", "right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-[14px]", "bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]", "bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-[14px]"].map((c) => (
               <span key={c} data-corner className={clsx("absolute h-7 w-7 border-white", c)} />

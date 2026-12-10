@@ -89,8 +89,7 @@ function BackgroundImage({ src }: { src: string }) {
     <img
       ref={ref}
       src={src}
-      alt=""
-      aria-hidden
+      alt="A busy Indian restaurant running on Restropi"
       fetchPriority="high"
       decoding="async"
       onLoad={() => setReady(true)}
