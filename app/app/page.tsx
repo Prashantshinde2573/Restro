@@ -4,7 +4,7 @@ import { L, dateLocale } from "@/lib/i18n";
 import clsx from "clsx";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Check, ChefHat, History, ShoppingBasket, LayoutGrid, Globe2, SquarePlus, ReceiptText, CalendarDays, MapPin } from "lucide-react";
+import { ArrowUpRight, Banknote, BookOpen, Check, Smartphone, ChefHat, History, ShoppingBasket, LayoutGrid, Globe2, SquarePlus, ReceiptText, CalendarDays, MapPin } from "lucide-react";
 import { hasPerm, hasTables, isOwner } from "@/lib/access";
 import { inKitchen, toAccept, useCan, useCurrentOutlet, useFeature, useMe, useMembers, useMenu, useOrders, useOutletOrders, useOutlets } from "@/lib/live";
 import { Group, Page, PageHeader, Pill, Ring, Row } from "@/components/ui";
@@ -250,27 +250,6 @@ function OwnerHome() {
           ))}
         </div>
 
-        {/* Today's money: where it came from and what should be in the drawer */}
-        {canSpend || showKhata || isOwner(me) ? (
-          <div className={clsx("grid grid-cols-2 gap-px overflow-hidden rounded-group bg-line/70", [true, canSpend, showKhata, canSpend].filter(Boolean).length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
-            {[
-              { show: true, label: "UPI received", value: inr(money.upi), note: money.card ? L("+ card {0}", inr(money.card)) : L("today"), href: "/app/orders" },
-              { show: canSpend, label: "Cash in drawer", value: inr(drawerToday), note: openingToday ? L("incl. morning change {0}", inr(openingToday)) : L("Add the morning's change"), href: "/app/expenses", tone: drawerToday < 0 ? "bad" : "good" },
-              { show: !canSpend, label: "Cash received", value: inr(money.cash), note: L("today"), href: "/app/orders" },
-              { show: showKhata, label: "On khata today", value: inr(money.khata), note: khataPaidToday ? L("{0} paid in today", inr(khataPaidToday)) : L("to be paid later"), href: "/app/khata" },
-              { show: canSpend, label: "Expenses today", value: inr(spentToday), note: spendsToday.length ? L("{0} entries", spendsToday.length) : L("none yet"), href: "/app/expenses" },
-            ]
-              .filter((x) => x.show)
-              .map((s) => (
-                <Link key={s.label} href={s.href} className="group bg-surface p-4 transition hover:bg-sunken/40 lg:p-5">
-                  <div className="flex items-center justify-between text-[13px] text-muted">{L(s.label)}<ArrowUpRight size={14} className="opacity-0 transition group-hover:opacity-100" /></div>
-                  <div className={clsx("mt-1 text-[24px] font-semibold tracking-tight tnum lg:text-[26px]", s.tone === "good" && "text-jade-deep", s.tone === "bad" && "text-rose")}>{s.value}</div>
-                  <div className="text-[12.5px] font-medium text-muted">{s.note}</div>
-                </Link>
-              ))}
-          </div>
-        ) : null}
-
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <Group
             title={L("Orders by hour")}
@@ -284,6 +263,7 @@ function OwnerHome() {
             <BarChart data={hourly} height={190} format={(n) => `${n} order${n === 1 ? "" : "s"}`} />
           </Group>
 
+          <div className="space-y-6">
           <Group title={L("Right now")} flush>
             {!cafe && (
               <Row
@@ -309,6 +289,29 @@ function OwnerHome() {
               trailing={waiting ? <Pill tone="sky">{waiting} {L("new")}</Pill> : undefined}
             />
           </Group>
+          {canSpend || showKhata || isOwner(me) ? (
+            <Group title={L("Money today")} flush>
+              {[
+                { show: true, icon: Smartphone, bg: "bg-jade-soft", fg: "text-jade", label: "UPI received", value: inr(money.upi), note: money.card ? L("+ card {0}", inr(money.card)) : L("today"), href: "/app/orders" },
+                { show: canSpend, icon: Banknote, bg: "bg-jade-soft", fg: "text-jade", label: "Cash in drawer", value: inr(drawerToday), note: openingToday ? L("incl. morning change {0}", inr(openingToday)) : L("Add the morning's change"), href: "/app/expenses", tone: drawerToday < 0 ? "bad" : "good" },
+                { show: !canSpend, icon: Banknote, bg: "bg-jade-soft", fg: "text-jade", label: "Cash received", value: inr(money.cash), note: L("today"), href: "/app/orders" },
+                { show: showKhata, icon: BookOpen, bg: "bg-sunken", fg: "text-ink/70", label: "On khata today", value: inr(money.khata), note: khataPaidToday ? L("{0} paid in today", inr(khataPaidToday)) : L("to be paid later"), href: "/app/khata" },
+                { show: canSpend, icon: ReceiptText, bg: "bg-saffron-soft", fg: "text-saffron", label: "Expenses today", value: inr(spentToday), note: spendsToday.length ? L("{0} entries", spendsToday.length) : L("none yet"), href: "/app/expenses", tone: spentToday > 0 ? "bad" : undefined },
+              ]
+                .filter((x) => x.show)
+                .map((s) => (
+                  <Row
+                    key={s.label}
+                    href={s.href}
+                    leading={<div className={clsx("flex h-11 w-11 items-center justify-center rounded-full", s.bg)}><s.icon size={19} className={s.fg} /></div>}
+                    title={L(s.label)}
+                    subtitle={s.note}
+                    trailing={<span className={clsx("text-[16px] font-semibold tracking-tight tnum", s.tone === "good" && "text-jade-deep", s.tone === "bad" && "text-rose")}>{s.value}</span>}
+                  />
+                ))}
+            </Group>
+          ) : null}
+          </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
