@@ -24,11 +24,11 @@ import { useToast } from "./toast";
 import type { Order } from "@/lib/types";
 
 export { chime } from "./sound";
-import { chime, type SoundEvent } from "./sound";
+import { chime, isQuiet, type SoundEvent } from "./sound";
 
 function notify(title: string, body: string) {
   try {
-    if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
+    if (!isQuiet() && "Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
   } catch {
     /* some phones only allow notifications from an installed app */
   }
@@ -103,7 +103,7 @@ export function OrderAlerts() {
     const say = (kind: Exclude<Notice["kind"], "plan" | "poster">, title: string, body: string, href: string, short = body) => {
       pushNotice({ kind, title, body, href, outletId: outletNow.id || undefined });
       notify(title, body);
-      toast(short);
+      if (!isQuiet()) toast(short);
       ring(SOUND_OF[kind]);
     };
 
@@ -123,7 +123,7 @@ export function OrderAlerts() {
         notify(title, body);
         ring("order");
       }
-      if (fromElsewhere.length) toast(fromElsewhere.length > 1 ? `${fromElsewhere.length} new orders` : `New order · ${orderWhere(fromElsewhere[0], tables)}`);
+      if (fromElsewhere.length && !isQuiet()) toast(fromElsewhere.length > 1 ? `${fromElsewhere.length} new orders` : `New order · ${orderWhere(fromElsewhere[0], tables)}`);
     } else if (canKitchen && !path.startsWith("/app/kitchen")) {
       // kitchen staff away from the kitchen screen
       const toCook = fromElsewhere.filter((o) => o.status === "accepted" || o.status === "preparing");

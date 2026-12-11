@@ -386,7 +386,7 @@ function Sidebar() {
             <Link href="/app">
               <Wordmark className="h-[26px]" />
             </Link>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <HelpButton />
               <NoticeBell />
               <button onClick={() => fold(true)} title={L("Close sidebar")} aria-label={L("Close sidebar")} className="flex h-8 w-7 items-center justify-center rounded-full text-muted hover:bg-surface/60 hover:text-ink"><PanelLeftClose size={17} /></button>

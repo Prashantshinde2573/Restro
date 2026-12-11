@@ -41,6 +41,23 @@ if (typeof window !== "undefined") {
   } catch {}
 }
 export const useSound = () => soundStore.use();
+
+/* ---- Do not disturb: no sounds, no pop-ups; alerts only gather in the bell ---- */
+const QUIET_KEY = "restropi.quiet";
+const quietStore = createStore<boolean>(false);
+if (typeof window !== "undefined") {
+  try {
+    quietStore.set(localStorage.getItem(QUIET_KEY) === "on");
+  } catch {}
+}
+export const useQuiet = () => quietStore.use();
+export const isQuiet = () => quietStore.get();
+export function setQuiet(on: boolean) {
+  quietStore.set(on);
+  try {
+    localStorage.setItem(QUIET_KEY, on ? "on" : "off");
+  } catch {}
+}
 export const useSoundPicks = () => picksStore.use();
 export function setSound(on: boolean) {
   soundStore.set(on);
@@ -129,6 +146,6 @@ export function playSound(id: SoundId) {
 
 /** The alert sound for this kind of alert (silent when muted). */
 export function chime(ev: SoundEvent = "order") {
-  if (!soundStore.get()) return;
+  if (!soundStore.get() || quietStore.get()) return;
   playSound(picksStore.get()[ev] ?? DEFAULTS[ev]);
 }
