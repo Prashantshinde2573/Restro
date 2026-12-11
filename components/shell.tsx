@@ -23,7 +23,7 @@ import { WaAuto } from "./wa-auto";
 import { CallAlerts, WaiterCallBar } from "./waiter-calls";
 import { CleanAlerts } from "./table-cleaning";
 import { TableJanitor } from "./table-janitor";
-import { NoticeBell, SoundRow } from "./notifications";
+import { NoticeBell, QuietRow, SoundRow } from "./notifications";
 import { HelpButton, HelpSheet } from "./help";
 import { LATEST_WHATS_NEW, whatsNewSeen } from "@/lib/whats-new";
 
@@ -308,7 +308,7 @@ function MeButton({ compact }: { compact?: boolean }) {
                 </button>
               ))}
             </div>
-            <div className="mt-3"><SoundRow /></div>
+            <div className="mt-3"><QuietRow /><SoundRow /></div>
             {cloud.role === "owner" && (
               <button onClick={() => setPw(true)} className="mt-3 flex w-full items-center gap-2 rounded-group bg-surface px-4 py-3 text-left text-[15px] font-medium">
                 <KeyRound size={17} className="text-jade" /> {L("Change password")}</button>
@@ -386,7 +386,7 @@ function Sidebar() {
             <Link href="/app">
               <Wordmark className="h-[26px]" />
             </Link>
-            <div className="flex items-center gap-0.5">
+            <div className="flex items-center gap-1">
               <HelpButton />
               <NoticeBell />
               <button onClick={() => fold(true)} title={L("Close sidebar")} aria-label={L("Close sidebar")} className="flex h-8 w-7 items-center justify-center rounded-full text-muted hover:bg-surface/60 hover:text-ink"><PanelLeftClose size={17} /></button>

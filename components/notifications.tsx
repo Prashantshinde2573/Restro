@@ -13,7 +13,7 @@ import { toAccept as needsAccept, paymentsText, pendingClaims, useCan, useCanCon
 import { confirmPayment, rejectPayment } from "@/lib/billing";
 import { orderWhere, useAllTables } from "@/lib/tables";
 import { inr, timeAgo } from "@/lib/format";
-import { Button, Sheet } from "./ui";
+import { Button, Sheet, Toggle } from "./ui";
 import { useToast } from "./toast";
 import { WaiterCallCards, useOutletCalls } from "./waiter-calls";
 import { CleanNeedsCards, useTablesToClean } from "./table-cleaning";
@@ -53,19 +53,6 @@ export function NoticeBell({ dark = false }: { dark?: boolean }) {
   const quiet = useQuiet();
   return (
     <>
-      {/* Do not disturb: no sounds or pop-ups, alerts only count up on the bell */}
-      <button
-        onClick={() => setQuiet(!quiet)}
-        aria-pressed={quiet}
-        aria-label={quiet ? L("Do not disturb is on") : L("Do not disturb")}
-        title={quiet ? L("Do not disturb is on") : L("Do not disturb")}
-        className={clsx(
-          "flex h-8 w-7 shrink-0 items-center justify-center rounded-full",
-          quiet ? (dark ? "bg-white/15 text-saffron" : "bg-saffron-soft text-saffron") : dark ? "text-white/60 hover:bg-white/10" : "text-muted hover:bg-surface/60 hover:text-ink",
-        )}
-      >
-        <Moon size={16} fill={quiet ? "currentColor" : "none"} />
-      </button>
       <button
         onClick={() => setOpen(true)}
         aria-label={unread ? L("{0} new notifications", unread) : L("Notifications")}
@@ -180,6 +167,23 @@ export function NeedsYou({ compact = false, onGo }: { compact?: boolean; onGo?: 
         )}
       </div>
     </section>
+  );
+}
+
+/** Do not disturb (profile menu): no sounds or pop-ups; alerts only count up on the bell. */
+export function QuietRow() {
+  const quiet = useQuiet();
+  return (
+    <div className="mb-3 flex items-center gap-3 rounded-group bg-surface px-4 py-3">
+      <span className={clsx("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", quiet ? "bg-saffron-soft text-saffron" : "bg-sunken text-muted")}>
+        <Moon size={16} fill={quiet ? "currentColor" : "none"} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14.5px] font-semibold">{L("Do not disturb")}</span>
+        <span className="block text-[12.5px] text-muted">{L("No sounds or pop-ups · alerts wait on the bell")}</span>
+      </span>
+      <Toggle checked={quiet} onChange={setQuiet} label={L("Do not disturb")} />
+    </div>
   );
 }
 
