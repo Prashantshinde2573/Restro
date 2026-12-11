@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { clarityConsent } from "./clarity";
 
 export const CONSENT_KEY = "restropi.consent";
 type Choice = { analytics: boolean; marketing: boolean; at: number };
@@ -17,6 +18,7 @@ declare global {
     gtag?: (...args: unknown[]) => void;
   }
 }
+
 
 function applyConsent(c: { analytics: boolean; marketing: boolean }) {
   window.dataLayer = window.dataLayer || [];
@@ -29,6 +31,7 @@ function applyConsent(c: { analytics: boolean; marketing: boolean }) {
     ad_user_data: g(c.marketing),
     ad_personalization: g(c.marketing),
   });
+  clarityConsent(c.analytics);
   window.dataLayer.push({ event: "consent_update", consent_analytics: c.analytics, consent_marketing: c.marketing });
 }
 

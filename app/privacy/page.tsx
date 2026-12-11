@@ -17,6 +17,7 @@ const cookies: { name: string; who: string; why: string; kind: string; lasts: st
   { name: "restropi.lang", who: "Restropi", why: "Remembers the language you chose (English, मराठी or हिंदी).", kind: "Necessary", lasts: "Until you clear it" },
   { name: "restropi.auth and app data", who: "Restropi", why: "Keeps restaurant owners and staff signed in, and keeps the app quick.", kind: "Necessary", lasts: "Until you sign out" },
   { name: "_ga, _ga_*", who: "Google Analytics", why: "Counts visits and shows which pages are useful, so we can improve the website.", kind: "Analytics", lasts: "Up to 2 years" },
+  { name: "_clck, _clsk", who: "Microsoft Clarity", why: "Shows where visitors click and scroll on our website pages (heatmaps), so we can improve them.", kind: "Analytics", lasts: "Up to 1 year" },
   { name: "Tags set by Google Tag Manager", who: "Google and ad partners", why: "Measures our advertising and shows more relevant offers.", kind: "Marketing", lasts: "Varies by tag" },
 ];
 
@@ -128,6 +129,7 @@ export default function PrivacyPage() {
                   <li><b>Supabase</b>: secure database, sign-in and file storage (stored in Mumbai, India).</li>
                   <li><b>Vercel</b>: website and app hosting, and privacy-friendly visit statistics (Vercel Web Analytics, which uses no cookies).</li>
                   <li><b>Google</b>: Google Analytics and Google Tag Manager on our website (only with your consent), and Google&apos;s AI service to read menu photos that a restaurant uploads.</li>
+                  <li><b>Microsoft</b>: Microsoft Clarity on our public website pages, to see where visitors click and scroll. It never runs inside the Restropi app or the guest QR menu, hides what visitors type, and sets cookies only if you tap <b>Accept</b>.</li>
                   <li><b>Razorpay</b>: Restropi plan payments, and online payments from the table into the restaurant&apos;s own Razorpay account.</li>
                   <li><b>Google Drive</b>: a private copy of the nightly backups.</li>
                   <li><b>Resend</b>: sending emails, such as reports, data backups, sign-in codes and password resets.</li>
@@ -144,7 +146,7 @@ export default function PrivacyPage() {
                 </p>
                 <ul>
                   <li><b>Necessary</b>: needed for the website and app to work, for example keeping you signed in and remembering your cookie choice. Always on.</li>
-                  <li><b>Analytics</b>: help us understand how visitors use the website (Google Analytics). Used only if you tap <b>Accept</b>.</li>
+                  <li><b>Analytics</b>: help us understand how visitors use the website (Google Analytics, Microsoft Clarity). Used only if you tap <b>Accept</b>.</li>
                   <li><b>Marketing</b>: help us measure our ads and show more relevant content (tags in Google Tag Manager). Used only if you tap <b>Accept</b>.</li>
                 </ul>
                 <p>We also use Vercel Web Analytics to count page views. It does not use cookies and does not identify you.</p>

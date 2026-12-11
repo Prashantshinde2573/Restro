@@ -5,6 +5,7 @@ import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "@/components/providers";
 import { CookieConsent } from "@/components/cookie-consent";
+import { Clarity } from "@/components/clarity";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 
 // Analytics: set these in .env.local / your host's environment to switch them on.
@@ -88,6 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Vercel Web Analytics: page views on the Vercel dashboard (no cookies) */}
         <Analytics />
         <CookieConsent />
+        <Clarity />
       </body>
     </html>
   );
