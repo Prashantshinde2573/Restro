@@ -16,14 +16,14 @@ import { timeAgo } from "@/lib/format";
 import { Avatar, Button, Sheet } from "./ui";
 import { useToast } from "./toast";
 import { pushNotice } from "./notifications";
-import { chime } from "./sound";
+import { chime, isQuiet, useQuiet } from "./sound";
 
 export const callWhere = (c: Pick<WaiterCall, "tableName" | "partyId">) =>
   c.tableName && c.tableName !== "Counter" ? `Table ${c.tableName}${c.partyId && c.partyId !== "A" ? ` · ${c.partyId}` : ""}` : "Counter";
 
 function notify(title: string, body: string) {
   try {
-    if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
+    if (!isQuiet() && "Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
   } catch {}
 }
 
@@ -66,7 +66,7 @@ export function CallAlerts() {
             : `${c.reason ? `${c.reason} · ` : ""}${c.customer ? `${c.customer} · ` : ""}tap “I'll go” so the others know${tag(c.outletId)}`;
           pushNotice({ kind: "call", title, body, href: "/app" });
           notify(title, body);
-          toast(bill ? `🧾 ${where} is asking for the bill` : `🔔 ${where} is calling a waiter`);
+          if (!isQuiet()) toast(bill ? `🧾 ${where} is asking for the bill` : `🔔 ${where} is calling a waiter`);
           ring = true;
         }
       } else if (c.status === "taken" && c.to) {
@@ -76,12 +76,12 @@ export function CallAlerts() {
             const body = `${c.assignedBy} sent you · the guest called a waiter${tag(c.outletId)}`;
             pushNotice({ kind: "call", title, body, href: "/app" });
             notify(title, body);
-            toast(L("{0} sent you to {1}", c.assignedBy, where));
+            if (!isQuiet()) toast(L("{0} sent you to {1}", c.assignedBy, where));
             ring = true;
           }
         } else if (answersCall(me, c) || assignsCalls(me)) {
           // everyone else: who is on it (quietly)
-          toast(L("{0} is going to {1}", c.toName, where));
+          if (!isQuiet()) toast(L("{0} is going to {1}", c.toName, where));
         }
       }
     }
@@ -217,7 +217,8 @@ export function WaiterCallBar() {
   const toast = useToast();
   const [assign, setAssign] = useState<WaiterCall | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
-  if (path === "/app") return null;
+  const quiet = useQuiet();
+  if (path === "/app" || quiet) return null;
   // what needs this person: open calls, then the one they're on
   const c = calls.find((x) => x.status === "open" && !hidden.includes(x.id)) ?? calls.find((x) => x.status === "taken" && x.to === me?.id && !hidden.includes(x.id));
   if (!c) return null;

@@ -5,7 +5,7 @@ import { L } from "@/lib/i18n";
 // payments to confirm), and "Needs you now" on the home screen.
 import clsx from "clsx";
 import Link from "next/link";
-import { Bell, BellOff, BellRing, CalendarClock, Image as ImageIcon, ChefHat, Check, ChevronDown, Clock3, Play, ReceiptText, Smartphone, SprayCan, Star, UtensilsCrossed, Volume2, VolumeX, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarClock, Image as ImageIcon, ChefHat, Check, ChevronDown, Clock3, Moon, Play, ReceiptText, Smartphone, SprayCan, Star, UtensilsCrossed, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createStore } from "@/lib/store";
@@ -17,7 +17,7 @@ import { Button, Sheet } from "./ui";
 import { useToast } from "./toast";
 import { WaiterCallCards, useOutletCalls } from "./waiter-calls";
 import { CleanNeedsCards, useTablesToClean } from "./table-cleaning";
-import { playSound, setSound, setSoundFor, SOUND_EVENTS, SOUNDS, useSound, useSoundPicks, type SoundId } from "./sound";
+import { playSound, setQuiet, setSound, setSoundFor, SOUND_EVENTS, SOUNDS, useQuiet, useSound, useSoundPicks, type SoundId } from "./sound";
 
 export interface Notice {
   id: string;
@@ -50,14 +50,28 @@ export function NoticeBell({ dark = false }: { dark?: boolean }) {
   const unread = list.filter((n) => !n.read).length;
   const sound = useSound();
   const markAll = () => noticeStore.set(noticeStore.get().map((n) => (n.read || (n.outletId && outletNow.id && n.outletId !== outletNow.id) ? n : { ...n, read: true })));
+  const quiet = useQuiet();
   return (
     <>
+      {/* Do not disturb: no sounds or pop-ups, alerts only count up on the bell */}
+      <button
+        onClick={() => setQuiet(!quiet)}
+        aria-pressed={quiet}
+        aria-label={quiet ? L("Do not disturb is on") : L("Do not disturb")}
+        title={quiet ? L("Do not disturb is on") : L("Do not disturb")}
+        className={clsx(
+          "flex h-8 w-7 shrink-0 items-center justify-center rounded-full",
+          quiet ? (dark ? "bg-white/15 text-saffron" : "bg-saffron-soft text-saffron") : dark ? "text-white/60 hover:bg-white/10" : "text-muted hover:bg-surface/60 hover:text-ink",
+        )}
+      >
+        <Moon size={16} fill={quiet ? "currentColor" : "none"} />
+      </button>
       <button
         onClick={() => setOpen(true)}
         aria-label={unread ? L("{0} new notifications", unread) : L("Notifications")}
         className={clsx("relative flex h-[34px] w-[34px] items-center justify-center rounded-full", dark ? "text-white hover:bg-white/10" : "bg-surface text-ink shadow-float hover:bg-sunken")}
       >
-        {sound ? <Bell size={18} /> : <BellOff size={18} />}
+        {sound && !quiet ? <Bell size={18} /> : <BellOff size={18} />}
         {unread > 0 && (
           <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose px-1 text-[11px] font-bold text-white tnum">{unread > 9 ? "9+" : unread}</span>
         )}

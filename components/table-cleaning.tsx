@@ -18,7 +18,7 @@ import type { Table } from "@/lib/types";
 import { Avatar, Button, Sheet } from "./ui";
 import { useToast } from "./toast";
 import { pushNotice } from "./notifications";
-import { chime } from "./sound";
+import { chime, isQuiet } from "./sound";
 
 /** Name shown in the log and on the card. */
 export const myLabel = (me: Member | null | undefined) => (me ? (me.role === "owner" ? `${me.name} (Owner)` : me.name) : "Staff");
@@ -28,7 +28,7 @@ const ago = (iso: string) => sinceShort(iso);
 
 function notify(title: string, body: string) {
   try {
-    if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
+    if (!isQuiet() && "Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") new Notification(title, { body, icon: "/brand/icon-192.png", tag: title + body });
   } catch {}
 }
 
@@ -185,7 +185,7 @@ export function CleanAlerts() {
           const body = `${c.by ? `${c.by} sent you` : "You were sent"}${tag(t.outletId)}`;
           pushNotice({ kind: "clean", title, body, href: "/app/tables", outletId: t.outletId });
           notify(title, body);
-          toast(`🧽 ${c.by ? L("{0} sent you to clean", c.by) : L("Clean")} ${t.name}`);
+          if (!isQuiet()) toast(`🧽 ${c.by ? L("{0} sent you to clean", c.by) : L("Clean")} ${t.name}`);
           ring = true;
         }
       } else if (!was.startsWith(c.since)) {
@@ -196,7 +196,7 @@ export function CleanAlerts() {
         const body = "Guests left · tap to send someone";
         pushNotice({ kind: "clean", title, body, href: "/app/tables", outletId: t.outletId });
         notify(title, body);
-        toast(L("🧽 {0} needs cleaning", t.name));
+        if (!isQuiet()) toast(L("🧽 {0} needs cleaning", t.name));
         ring = true;
       }
     }
