@@ -7,6 +7,7 @@ import { PulseNote } from "./mockups";
 import { SectionHead } from "./head";
 import { Swipe } from "./swipe";
 import { useTilt } from "./motion";
+import { ChefHat } from "lucide-react";
 
 type Icon = ComponentType<{ size?: number; className?: string }>;
 
@@ -189,40 +190,79 @@ function Wave() {
 }
 
 
-/* ---------------- Why Restropi: four reasons, photo cards with a soft blur under the words ---------------- */
-// Photos (free Unsplash photos) live in public/site/why/: kitchen by Vivek Doshi, team by Niza Yunos,
-// payment by Jay Gajjar, guests by Jelezniac Bianca. Without a photo a card shows its colour.
-const reasons: { title: string; line: string; photo: string; tone: string; span: string; focus: string }[] = [
-  { title: "Straight to the kitchen", line: "No lost KOT slips, even on a packed Sunday.", photo: "/site/why/kitchen.jpg", tone: "#3a2a1f", span: "lg:col-start-1 lg:row-start-1 lg:row-span-2", focus: "62% center" },
-  { title: "Your team, your language", line: "Marathi, Hindi or English, on any phone.", photo: "/site/why/team.jpg", tone: "#23312b", span: "lg:col-start-2 lg:row-start-1", focus: "center 96%" },
-  { title: "Every rupee counted", line: "Scan, pay by UPI. The drawer matches at closing.", photo: "/site/why/payment.jpg", tone: "#24392f", span: "lg:col-start-2 lg:row-start-2", focus: "center 45%" },
-  { title: "Guests come back", line: "Coupons, WhatsApp offers and festival posters.", photo: "/site/why/guests.jpg", tone: "#3b2e24", span: "lg:col-start-3 lg:row-start-1 lg:row-span-2", focus: "35% center" },
-];
+/* ---------------- Why Restropi: a bento of five reasons; photos melt into soft card colours ---------------- */
+// Photos live in public/site/why/ (kitchen, payment, interior, team, storefront).
+
+/** The Restropi thread: a dashed green route with dots and a small icon at its end. */
+function Thread({ className, icon: Icon }: { className?: string; icon: ComponentType<{ size?: number; className?: string }> }) {
+  return (
+    <div aria-hidden className={clsx("pointer-events-none absolute", className)}>
+      <svg viewBox="0 0 300 160" className="h-full w-full overflow-visible" fill="none">
+        <path d="M4 156C40 96 120 40 268 30" stroke="currentColor" strokeWidth="1.6" strokeDasharray="5 6" strokeLinecap="round" />
+        <circle cx="52" cy="104" r="4.5" fill="white" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="150" cy="50" r="4.5" fill="white" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+      <span className="absolute -right-3 -top-1 rotate-[-8deg]"><Icon size={26} className="" /></span>
+    </div>
+  );
+}
+
+/** Full photo with a dark shade from the bottom, where the white words sit. */
+function Shade({ src, pos }: { src: string; pos: string }) {
+  return (
+    <>
+      <div aria-hidden className="absolute inset-0 -z-20 bg-cover" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos }} />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#121a16]/90 via-[#121a16]/45 to-[#121a16]/5" />
+    </>
+  );
+}
+
+const head = "text-[27px] font-semibold leading-[1.12] tracking-[-0.025em] lg:text-[32px]";
+const line = "mt-2 max-w-[30ch] text-[15px] leading-snug lg:text-[16px]";
 
 export function WhyRestropi() {
   return (
     <section id="why" className="scroll-mt-20 bg-canvas py-14 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
         <SectionHead eyebrow="Why Restropi" title="Why owners *choose Restropi*" sub="Less running around. More guests coming back." />
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-12 lg:h-[640px] lg:grid-cols-3 lg:grid-rows-2 lg:gap-4">
-          {reasons.map((r) => (
-            <article
-              key={r.title}
-              className={clsx("relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[22px] lg:min-h-0 lg:rounded-[26px]", r.span)}
-              style={{ backgroundColor: r.tone, backgroundImage: `url(${r.photo})`, backgroundPosition: r.focus, backgroundSize: "cover" }}
-            >
-              {/* the photo blurs and darkens softly towards the bottom, where the words sit */}
-              <div
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 -z-10 h-[62%] bg-gradient-to-t from-black/60 via-black/30 to-transparent backdrop-blur-[10px]"
-                style={{ maskImage: "linear-gradient(to top, black 45%, transparent)", WebkitMaskImage: "linear-gradient(to top, black 45%, transparent)" }}
-              />
-              <div className="p-6 lg:p-7">
-                <h3 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white lg:text-[28px]">{r.title}</h3>
-                <p className="mt-2 max-w-[34ch] text-[15.5px] leading-snug text-white/85 lg:text-[16.5px]">{r.line}</p>
-              </div>
-            </article>
-          ))}
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-12 lg:h-[660px] lg:grid-cols-[26fr_14fr_33fr_26fr] lg:grid-rows-2 lg:gap-4">
+          {/* 1 · kitchen: light, photo melting up */}
+          <article className="relative isolate flex flex-col justify-end min-h-[320px] overflow-hidden rounded-[26px] bg-[#1d2b25] p-7 lg:col-start-1 lg:row-start-1 lg:min-h-0">
+            <Shade src="/site/why/kitchen.webp" pos="center 40%" />
+            <h3 className={clsx(head, "text-white")}>Straight to<br />the kitchen</h3>
+            <p className={clsx(line, "text-white/80")}>No lost KOT slips.</p>
+            <Thread icon={ChefHat} className="left-6 top-[16%] h-[90px] w-[62%] text-white" />
+          </article>
+
+          {/* 2 · money: dark, full photo */}
+          <article className="relative isolate flex flex-col justify-end min-h-[320px] overflow-hidden rounded-[26px] bg-[#1d2b25] p-7 lg:col-span-2 lg:col-start-2 lg:row-start-1 lg:min-h-0">
+            <Shade src="/site/why/payment.webp" pos="center 60%" />
+            <h3 className={clsx(head, "text-white")}>Every rupee counted</h3>
+            <p className={clsx(line, "text-white/80")}>Scan, pay by UPI.<br />The drawer matches at closing.</p>
+          </article>
+
+          {/* 3 · guests: tall, warm, photo in a soft arched window */}
+          <article className="relative isolate flex flex-col justify-end min-h-[420px] overflow-hidden rounded-[26px] bg-[#2a211b] p-7 sm:row-span-2 lg:col-start-4 lg:row-span-2 lg:row-start-1 lg:min-h-0">
+            <h3 className={clsx(head, "text-white")}>Guests<br />come back</h3>
+            <p className={clsx(line, "text-white/80")}>Coupons, WhatsApp offers and festival posters.</p>
+            <div aria-hidden className="absolute left-1/2 top-7 h-[52%] w-[84%] -translate-x-1/2 rounded-[999px] bg-white/10 p-3 ring-1 ring-white/15">
+              <div className="h-full w-full rounded-[999px] bg-cover shadow-[inset_0_6px_18px_rgba(0,0,0,.25)]" style={{ backgroundImage: "url(/site/why/interior.webp)", backgroundPosition: "center 70%" }} />
+            </div>
+          </article>
+
+          {/* 4 · team: wide, light, photo melting up */}
+          <article className="relative isolate flex flex-col justify-end min-h-[320px] overflow-hidden rounded-[26px] bg-[#1d2b25] p-7 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:min-h-0">
+            <Shade src="/site/why/team.webp" pos="center 25%" />
+            <h3 className={clsx(head, "text-white")}>Your team, your language</h3>
+            <p className={clsx(line, "text-white/80")}>Marathi, Hindi or English, on any phone.</p>
+          </article>
+
+          {/* 5 · any outlet: the storefront */}
+          <article className="relative isolate flex flex-col justify-end min-h-[320px] overflow-hidden rounded-[26px] bg-[#1d2b25] p-7 lg:col-start-3 lg:row-start-2 lg:min-h-0">
+            <h3 className={clsx(head, "text-white")}>Café, restaurant<br />or cloud kitchen</h3>
+            <p className={clsx(line, "text-white/80")}>One app for every outlet you run.</p>
+            <Shade src="/site/why/storefront.webp" pos="center 40%" />
+          </article>
         </div>
       </div>
     </section>

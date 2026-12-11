@@ -1,24 +1,17 @@
 "use client";
 
-// One look for every section heading on the website: a small pill on top, then the title.
+// One look for every section heading on the website: a small label between two rules, then the title.
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { RiseText } from "./motion";
 
 export function Eyebrow({ children, dark = false, className }: { children: ReactNode; dark?: boolean; className?: string }) {
+  // a plain editorial label: short rule + small caps, no pill, no dot
   return (
-    <div
-      data-reveal
-      className={clsx(
-        "inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 ring-1",
-        dark ? "bg-white/[.06] ring-white/10" : "bg-white ring-black/[.06]",
-        className,
-      )}
-    >
-      <span className={clsx("flex h-6 w-6 items-center justify-center rounded-full", dark ? "bg-white/10" : "bg-jade-soft")}>
-        <span className={clsx("h-1.5 w-1.5 rounded-full", dark ? "bg-saffron" : "bg-jade")} />
-      </span>
-      <span className={clsx("text-[12px] font-semibold uppercase tracking-[0.14em]", dark ? "text-white/75" : "text-ink/65")}>{children}</span>
+    <div data-reveal className={clsx("inline-flex items-center gap-3", className)}>
+      <span aria-hidden className={clsx("h-px w-7", dark ? "bg-saffron/70" : "bg-jade/60")} />
+      <span className={clsx("text-[12.5px] font-semibold uppercase tracking-[0.2em]", dark ? "text-saffron" : "text-jade-deep")}>{children}</span>
+      <span aria-hidden className={clsx("h-px w-7", dark ? "bg-saffron/70" : "bg-jade/60")} />
     </div>
   );
 }
