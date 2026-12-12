@@ -4,16 +4,14 @@
 //   1. A table QR card, a phone rises and scans it
 //   2. The scan lands on the guest menu
 //   3. The five things Restropi runs come in beside the phone, one by one
-// All screens are real Restropi screenshots (public/site/app). On phones the
+// App screens live in public/site/app (rebuilt Dec 2026 in the current Restropi look). On phones the
 // five cards take turns under the phone instead of sitting beside it.
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Check, ClipboardList, House, LayoutGrid, Plus, ShoppingCart, SlidersHorizontal } from "lucide-react";
+import { BellRing, BookOpen, Check, ClipboardList, Plus, Search, ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { gsap, ScrollTrigger, reducedMotion, useIsoLayoutEffect } from "./motion";
 import { Eyebrow } from "./head";
 
-// Photo from Unsplash (free under the Unsplash License): a dim restaurant, behind everything.
-const BG_IMG = "https://images.unsplash.com/photo-1622021142947-da7dedc7c39a?auto=format&fit=crop&q=70&w=2000";
 
 const FEATURES = [
   { n: "01", t: "QR menu & ordering", d: "Guests scan, order and pay from their phone. Nothing to install.", img: "" },
@@ -24,7 +22,7 @@ const FEATURES = [
   { n: "06", t: "Guests & offers", d: "Know your regulars. Send offers on WhatsApp from your own number.", img: "/site/app/offers.webp" },
 ];
 
-/* ---- the guest menu inside the phone: built like the real Restropi screen, with food photos ---- */
+/* ---- the guest menu inside the phone: the live Restropi guest menu (search, filters, dish rows), with food photos ---- */
 // Food photos from Unsplash (free under the Unsplash License).
 const food = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=360&h=270&q=70`;
 const DISHES = [
@@ -69,44 +67,45 @@ function GuestScreen() {
               <svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M4 10h20M10 18h14" /></svg>
             </div>
           </div>
-          <div className="mt-3 text-[23px] font-bold tracking-tight">MS Cafe</div>
-          <div className="text-[13px] text-[#14201b]/65">Order from your phone. We&apos;ll bring it to your table.</div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="flex h-9 w-[104px] items-center justify-between rounded-full border border-[#e2e4df] bg-white px-3.5 text-[13px] font-semibold">All <span className="text-[10px] opacity-50">▼</span></span>
+          <div className="mt-3 text-[23px] font-bold tracking-tight">Cafe Urban Spice</div>
+          <div className="text-[13px] text-[#14201b]/70">Order from your phone. We&apos;ll bring it to your table.</div>
+          {/* search, then category · veg · filter */}
+          <div className="mt-3 flex h-10 items-center gap-2 rounded-full bg-white px-3.5 text-[14px] text-[#14201b]/45 ring-1 ring-[#e2e4df]"><Search size={16} />Search the menu</div>
+          <div className="mt-2 flex items-center gap-2">
             <span className="flex h-9 flex-1 items-center justify-between rounded-full border border-[#e2e4df] bg-white px-3.5 text-[13px] font-semibold">⭐ Chef&apos;s picks (6) <span className="text-[10px] opacity-50">▼</span></span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e4df] bg-white"><SlidersHorizontal size={15} /></span>
+            <span className="flex h-9 w-[96px] items-center justify-between rounded-full border border-[#e2e4df] bg-white px-3 text-[13px] font-semibold">All <span className="text-[10px] opacity-50">▼</span></span>
+            <span className="flex h-9 items-center gap-1 rounded-full border border-[#e2e4df] bg-white px-3 text-[13px] font-semibold"><SlidersHorizontal size={14} />Filter</span>
           </div>
-          <div className="mb-2 mt-4 flex items-center gap-2">
+          <div className="mb-2 mt-4 flex items-baseline gap-2 px-1">
             <span className="text-[17px]">⭐</span>
-            <span className="flex-1 text-[17px] font-bold tracking-tight">Chef&apos;s picks</span>
-            <span className="text-[12.5px] font-semibold text-[#14201b]/55">6 items</span>
+            <span className="flex-1 text-[18px] font-bold tracking-tight">Chef&apos;s picks</span>
+            <span className="text-[12.5px] font-medium text-[#14201b]/55">6 items</span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            {DISHES.map((m) => (
-              <div key={m.name} className="overflow-hidden rounded-[16px] bg-white ring-1 ring-[#e2e4df]/70">
-                <div className="relative aspect-[4/3]" style={{ background: m.tint }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.img} alt={m.name} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="absolute inset-0 h-full w-full object-cover" />
-                  {m.tag && <span className="absolute left-1.5 top-1.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-bold">{m.tag}</span>}
+          {/* dish rows, like the live menu */}
+          <div className="divide-y divide-[#e2e4df]/70 rounded-[20px] bg-white px-4 ring-1 ring-[#e2e4df]/60">
+            {DISHES.slice(0, 4).map((m) => (
+              <div key={m.name} className="flex gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  {m.tag && <span className="mb-0.5 block text-[11.5px] font-bold text-[#c47a12]">★ {m.tag}</span>}
+                  <span className="flex items-start gap-1.5"><span className="mt-[4px] flex shrink-0"><Diet veg={m.veg} /></span><span className="text-[15px] font-semibold leading-snug tracking-tight">{m.name}</span></span>
+                  <span className="block pl-5 text-[14px] font-semibold">₹{m.price}</span>
+                  <span className="mt-0.5 block pl-5 text-[12.5px] leading-snug text-[#14201b]/55">{m.d}</span>
                 </div>
-                <div className="px-2.5 pb-2.5 pt-2">
-                  <Diet veg={m.veg} />
-                  <div className="mt-1 text-[14px] font-bold leading-snug tracking-tight">{m.name}</div>
-                  <div className="truncate text-[12px] text-[#14201b]/55">{m.d}</div>
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-[15px] font-bold text-[#0b6650]">₹{m.price}</span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dff2ea] text-[#0b6650]"><Plus size={17} strokeWidth={2.4} /></span>
+                <div className="relative w-[92px] shrink-0 pb-3.5">
+                  <div className="relative h-[80px] w-[92px] overflow-hidden rounded-[14px]" style={{ background: m.tint }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.img} alt={m.name} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="absolute inset-0 h-full w-full object-cover" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 mx-auto flex h-8 w-[84px] items-center justify-center gap-1 rounded-[10px] bg-white text-[13.5px] font-extrabold tracking-wide text-[#0b6650] shadow-[0_4px_14px_-6px_rgb(16_24_20/.35)] ring-1 ring-[#0e7a5f]/30">ADD<Plus size={14} strokeWidth={3} /></span>
                 </div>
               </div>
             ))}
           </div>
         </div>
-        {/* bottom tabs */}
+        {/* bottom tabs: Menu · Cart · Orders · Waiter */}
         <div className="absolute inset-x-0 bottom-0 flex rounded-t-[20px] border-t border-[#e2e4df] bg-white px-2 pb-3 pt-2">
           {[
-            { l: "Home", i: <House size={21} strokeWidth={2.4} fill="currentColor" />, on: true },
-            { l: "Menu", i: <LayoutGrid size={21} strokeWidth={1.8} /> },
+            { l: "Menu", i: <BookOpen size={21} strokeWidth={2.4} />, on: true },
             { l: "Cart", i: <ShoppingCart size={21} strokeWidth={1.8} /> },
             { l: "Orders", i: <ClipboardList size={21} strokeWidth={1.8} /> },
             { l: "Waiter", i: <BellRing size={21} strokeWidth={1.8} /> },
@@ -140,16 +139,21 @@ function FeatureCard({ f, className }: { f: (typeof FEATURES)[number]; className
   );
 }
 
-/** The table card with the QR on it (the QR is the real one Restropi prints). */
+/** The table card with the QR on it: the same look Restropi prints for every table. */
 function QrCard({ className }: { className?: string }) {
   return (
-    <div className={clsx("w-[210px] rounded-[26px] bg-white p-5 text-center text-ink shadow-[0_40px_80px_-30px_rgb(0_0_0/.6)]", className)}>
-      <div className="text-[13px] font-medium text-ink/70">MS Cafe</div>
-      <div className="text-[10.5px] font-semibold tracking-[.2em] text-ink/65">TABLE</div>
-      <div className="text-[34px] font-bold leading-none tracking-tight">T1</div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/site/app/qr.webp" alt="Restropi table QR code" width={480} height={480} className="mx-auto mt-3 w-[150px]" />
-      <div className="mt-3 text-[13px] font-semibold leading-snug">Scan to see the menu and order</div>
+    <div className={clsx("w-[210px] overflow-hidden rounded-[22px] bg-[#F7F2E8] text-center shadow-[0_40px_80px_-30px_rgb(0_0_0/.7)]", className)}>
+      <div className="bg-[#123F31] px-4 pb-3 pt-3.5 font-serif text-[17px] font-medium text-white">Cafe Urban Spice</div>
+      <div className="h-[3px] bg-[#B8955A]/80" />
+      <div className="px-5 pb-4 pt-3">
+        <div className="text-[9.5px] font-semibold tracking-[.32em] text-[#8A7552]">TABLE</div>
+        <div className="font-serif text-[34px] font-semibold leading-none text-[#123F31]">T1</div>
+        <div className="mx-auto mt-3 w-fit rounded-[12px] bg-white p-2 shadow-[0_6px_16px_-8px_rgb(0_0_0/.3)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/site/app/qr.webp" alt="Restropi table QR code" width={480} height={480} className="w-[132px]" />
+        </div>
+        <div className="mt-3 font-serif text-[13.5px] font-medium leading-snug text-[#1E2A25]">Scan to see the menu &amp; order</div>
+      </div>
     </div>
   );
 }
@@ -162,21 +166,31 @@ function Phone({ className }: { className?: string }) {
         {/* the menu the scan opens */}
         <GuestScreen />
         {/* the camera */}
-        <div data-camera className="absolute inset-0 flex items-center justify-center bg-[#101614]">
+        <div data-camera className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#101614]">
+          {/* the café, out of focus, as the camera sees it */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/site/app/qr.webp" alt="Table QR code to open the menu" width={480} height={480} className="w-[58%] rounded-[6px] opacity-90" />
+          <img src="/site/why/interior.webp" alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-[3px]" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/55" />
+          {/* the table card, lying at an angle */}
+          <div className="relative w-[58%] [perspective:600px]">
+            <div data-lens-card className="rounded-[10px] bg-[#F7F2E8] p-[7%] shadow-[0_18px_30px_-10px_rgb(0_0_0/.6)] [transform:rotateX(22deg)_rotateZ(-4deg)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/site/app/qr.webp" alt="Table QR code to open the menu" width={480} height={480} className="w-full rounded-[4px]" />
+            </div>
+          </div>
           <div data-frame className="absolute left-1/2 top-1/2 aspect-square w-[72%] -translate-x-1/2 -translate-y-1/2">
             {["left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-[14px]", "right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-[14px]", "bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]", "bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-[14px]"].map((c) => (
               <span key={c} data-corner className={clsx("absolute h-7 w-7 border-white", c)} />
             ))}
             <span className="scanline absolute inset-x-2 h-[3px] rounded-full bg-jade shadow-[0_0_18px_4px_rgb(var(--jade)/.7)]" />
           </div>
-          <div className="absolute inset-x-0 top-7 text-center text-[12px] font-medium text-white/70">Point at the QR on your table</div>
+          <div className="absolute inset-x-0 top-7 text-center text-[12px] font-medium text-white/80">Point at the QR on your table</div>
+          <div data-flash aria-hidden className="absolute inset-0 bg-white opacity-0" />
         </div>
         {/* found it */}
-        <div data-found className="absolute inset-x-4 top-1/2 flex -translate-y-1/2 items-center gap-2.5 rounded-[18px] bg-white px-4 py-3 text-ink opacity-0 shadow-xl">
+        <div data-found className="absolute inset-x-4 top-12 flex items-center gap-2.5 rounded-[18px] bg-white/95 px-4 py-3 text-ink opacity-0 shadow-xl backdrop-blur">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-jade text-white"><Check size={17} strokeWidth={3} /></span>
-          <span className="text-[13.5px] font-semibold leading-tight">Table T1 · MS Cafe<span className="block text-[11.5px] font-medium text-ink/65">Opening the menu…</span></span>
+          <span className="text-[13.5px] font-semibold leading-tight">Table T1 · Cafe Urban Spice<span className="block text-[11.5px] font-medium text-ink/65">Opening the menu…</span></span>
         </div>
       </div>
       <span aria-hidden className="absolute left-1/2 top-[15px] h-[18px] w-[86px] -translate-x-1/2 rounded-full bg-[#0d1311]" />
@@ -209,12 +223,19 @@ export function ScanStory() {
       gsap.set(q("[data-title-b]"), { autoAlpha: 0, y: 20 });
       gsap.set(q("[data-phone-wrap]"), { yPercent: 70, autoAlpha: 0 });
       gsap.set(q("[data-qr]"), { xPercent: 0, rotate: -4 });
-      gsap.set(q("[data-found]"), { autoAlpha: 0, y: 12 });
+      gsap.set(q("[data-found]"), { autoAlpha: 0, y: -16 });
+      gsap.set(q("[data-frame]"), { scale: 1.25 });
+      gsap.set(q("[data-lens-card]"), { scale: 0.8, filter: "blur(4px)" });
       // 1. the phone comes up and over the QR
       tl.to(q("[data-phone-wrap]"), { yPercent: 0, autoAlpha: 1, duration: 1.2 })
         .to(q("[data-qr]"), { x: desk ? -300 : -125, rotate: -10, scale: desk ? 0.85 : 0.62, duration: 1.2 }, "<")
-        // 2. scan
-        .to(q("[data-corner]"), { borderColor: "rgb(var(--jade))", duration: 0.25 })
+        // 2. the camera focuses on the card and locks
+        .to(q("[data-lens-card]"), { scale: 1, filter: "blur(0px)", duration: 0.6 }, "-=0.4")
+        .to(q("[data-frame]"), { scale: 1, duration: 0.5 }, "<")
+        .to(q("[data-corner]"), { borderColor: "rgb(var(--jade))", duration: 0.2 })
+        .to(q("[data-flash]"), { opacity: 0.55, duration: 0.08 })
+        .to(q("[data-flash]"), { opacity: 0, duration: 0.25 })
+        .to(q("[data-phone-wrap]"), { x: 4, duration: 0.05, repeat: 3, yoyo: true }, "<")
         .to(q("[data-found]"), { autoAlpha: 1, y: 0, duration: 0.35 })
         .to({}, { duration: 0.3 })
         // 3. the menu opens, the QR card leaves
@@ -243,11 +264,8 @@ export function ScanStory() {
 
   return (
     <section ref={root} id="one-app" aria-label="One app instead of six" className="px-2 py-2 sm:px-3">
-      <div className="relative isolate overflow-hidden rounded-[30px] bg-ink sm:rounded-[40px]">
+      <div className="relative isolate overflow-hidden rounded-[30px] bg-[#0a0a0a] sm:rounded-[40px]">
         <div data-stage className="relative h-[100svh] min-h-[620px] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={BG_IMG} alt="" aria-hidden loading="lazy" className="absolute inset-0 -z-10 h-full w-full object-cover text-transparent opacity-30" />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_60%,rgb(16_22_20/.55)_0%,rgb(16_22_20/.92)_70%)]" />
 
           {/* headline: before and after the scan */}
           <div className="relative z-20 mx-auto max-w-[1100px] px-6 pt-12 text-center lg:pt-16">

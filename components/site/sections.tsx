@@ -241,13 +241,11 @@ export function WhyRestropi() {
             <p className={clsx(line, "text-white/80")}>Scan, pay by UPI.<br />The drawer matches at closing.</p>
           </article>
 
-          {/* 3 · guests: tall, warm, photo in a soft arched window */}
+          {/* 3 · guests: tall, full photo */}
           <article className="relative isolate flex flex-col justify-end min-h-[420px] overflow-hidden rounded-[26px] bg-[#2a211b] p-7 sm:row-span-2 lg:col-start-4 lg:row-span-2 lg:row-start-1 lg:min-h-0">
             <h3 className={clsx(head, "text-white")}>Guests<br />come back</h3>
             <p className={clsx(line, "text-white/80")}>Coupons, WhatsApp offers and festival posters.</p>
-            <div aria-hidden className="absolute left-1/2 top-7 h-[52%] w-[84%] -translate-x-1/2 rounded-[999px] bg-white/10 p-3 ring-1 ring-white/15">
-              <div className="h-full w-full rounded-[999px] bg-cover shadow-[inset_0_6px_18px_rgba(0,0,0,.25)]" style={{ backgroundImage: "url(/site/why/interior.webp)", backgroundPosition: "center 70%" }} />
-            </div>
+            <Shade src="/site/why/interior.webp" pos="center 60%" />
           </article>
 
           {/* 4 · team: wide, light, photo melting up */}
