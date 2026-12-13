@@ -102,7 +102,9 @@ export default function GuestOrder() {
   const toast = useToast();
   const settings = useSettings();
   const cafe = settings.businessType === "cafe" && !settings.mixed; // counter only, no tables
-  const payNow = counter || settings.payFirst; // pay before the order goes to the kitchen
+  // pay before the order goes to the kitchen. The counter QR follows the café's "Guests pay first"
+  // setting too: off = order → café accepts → pay (UPI / at the counter) → collect when ready.
+  const payNow = settings.payFirst;
   // QR ordering is in every plan (it is the Restropi USP); the check stays for outlet types and future plans.
   const qrOn = useFeature("qrOrdering") === "ok";
   const menuAll = useMenu();
@@ -328,7 +330,7 @@ export default function GuestOrder() {
   // This visit's orders on top; finished orders from earlier visits go under "Previous orders".
   const [nowOrders, pastOrders] = useMemo(() => {
     const visitFrom = party ? Date.parse(party.since) - 60_000 : null;
-    const done = (o: Order) => o.status === "paid" || o.status === "cancelled" || (counter && o.status === "served");
+    const done = (o: Order) => o.status === "paid" || o.status === "cancelled" || (counter && payNow && o.status === "served");
     const past = (o: Order) => done(o) && (visitFrom != null ? Date.parse(o.createdAt) < visitFrom : minutesSince(o.createdAt) > 30);
     return [myOrders.filter((o) => !past(o)), myOrders.filter(past)];
   }, [myOrders, party, counter]);
@@ -428,7 +430,8 @@ export default function GuestOrder() {
   const [readyPop, setReadyPop] = useState<number[] | null>(null);
   // "ready" for the guest to collect: counter / pay-first tokens, and every order in self-service
   // (also at a table when guests pay at the end: order → kitchen → ready → collect at the counter)
-  const readyNow = useMemo(() => (counter || payNow || selfServe ? myOrders.filter((o) => o.status === "ready") : []), [myOrders, counter, payNow, selfServe]);
+  // (a counter order paid early is "paid" while the kitchen still cooks it: its kitchen state says ready)
+  const readyNow = useMemo(() => (counter || payNow || selfServe ? myOrders.filter((o) => o.status === "ready" || (counter && o.status === "paid" && o.kitchenStatus === "ready")) : []), [myOrders, counter, payNow, selfServe]);
   useEffect(() => {
     if (!ordersReadyEarly) return;
     const ids = new Set(readyNow.map((o) => o.id));
@@ -454,7 +457,8 @@ export default function GuestOrder() {
   const sentClaim = openOrders.find((o) => o.payClaim)?.payClaim;
   // pay at the end: Pay shows only once every order on the bill is served at the table
   const awaitingKitchen = !payNow && unbilled.some((o) => o.status === "new");
-  const awaitingServe = !payNow && unbilled.some((o) => o.status !== "served");
+  // (counter QR, pay later: Pay shows as soon as the café accepts, before the food is ready)
+  const awaitingServe = !payNow && unbilled.some((o) => (counter ? o.status === "new" : o.status !== "served"));
   // paid orders of THIS visit only: the group letter ("A") comes back on every visit, and an earlier
   // visit's paid bill must never count as "this bill is paid" (it opened an old thank-you)
   const visitFrom = party ? Date.parse(party.since) - 2 * 60_000 : null;
@@ -463,9 +467,17 @@ export default function GuestOrder() {
   const paidTotal = paidOrders.reduce((s, o) => s + (o.payments?.reduce((a, p) => a + p.amount, 0) ?? 0), 0);
   // Bill settled (pay at the end): close this visit on the phone and go to the thank-you page.
   const finishing = useRef(false);
-  const finishVisit = (pays: Payment[], orderNo?: number) => {
+  const finishVisit = (pays: Payment[], orderNo?: number, orderId?: string) => {
     if (finishing.current) return;
     finishing.current = true;
+    if (counter) {
+      // counter QR: thank-you on this page, with the token and where the food stands until it's collected
+      setWaiting(null);
+      try { localStorage.removeItem(`restropi.waiting.${table}`); } catch {}
+      setThanks({ payments: mergePayments(pays), orderNo: orderNo ?? 0, orderId, token: true });
+      lastOpen.current = []; // this bill is done: don't say thank-you for it again
+      return;
+    }
     try {
       localStorage.setItem(doneKey, JSON.stringify({ at: Date.now() }));
       localStorage.setItem(
@@ -488,12 +500,12 @@ export default function GuestOrder() {
     const was = lastBill.current;
     lastBill.current = billState;
     const openIds = lastOpen.current;
-    if (payNow || counter || billState !== "paid" || (was !== "open" && was !== "sent")) return;
+    if (payNow || billState !== "paid" || (was !== "open" && was !== "sent")) return;
     // Only the orders that were on the bill here. An order that was cancelled / rejected (or missing
     // for a moment) also empties the bill: that must never open an earlier bill's thank-you.
     const settled = paidOrders.filter((o) => openIds.includes(o.id));
     if (!settled.length) return;
-    finishVisit(settled.flatMap((o) => o.payments ?? []), settled[0].number);
+    finishVisit(settled.flatMap((o) => o.payments ?? []), settled[0].number, settled[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [billState]);
   useEffect(() => {
@@ -502,12 +514,12 @@ export default function GuestOrder() {
   // The same, but without needing this phone's group: when the owner confirms, the table is freed
   // (a new visit starts) and the group is gone, so look the bill's orders up directly.
   useEffect(() => {
-    if (payNow || counter || !lastOpen.current.length) return;
+    if (payNow || !lastOpen.current.length) return;
     const os = allOrders.filter((o) => lastOpen.current.includes(o.id));
     if (!os.length || os.length < lastOpen.current.length) return;
     if (!os.every((o) => o.status === "paid" || o.status === "cancelled") || !os.some((o) => o.status === "paid")) return;
     const paid = os.filter((o) => o.status === "paid");
-    finishVisit(paid.flatMap((o) => o.payments ?? []), paid[0].number);
+    finishVisit(paid.flatMap((o) => o.payments ?? []), paid[0].number, paid[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allOrders]);
 
@@ -567,7 +579,7 @@ export default function GuestOrder() {
       const got = paid.flatMap((o) => o.payments ?? []); // the whole bill (each order holds its share)
       setWaiting(null);
       try { localStorage.removeItem(waitKey); } catch {}
-      finishVisit(got.length ? got : payments, paid[0].number);
+      finishVisit(got.length ? got : payments, paid[0].number, paid[0].id);
       return;
     }
     // (a wait saved by an older version: take the count now)
@@ -1067,7 +1079,7 @@ export default function GuestOrder() {
   // as UPI apps only take plain characters, with the bill number so the owner can match it
   const upiNote = (nums: (number | undefined)[]) =>
     [nums.filter(Boolean).length ? `Bill #${(nums.filter(Boolean) as number[]).sort((a, b) => a - b).join(",")}` : "", counter ? "Counter" : `Table ${joinedName(t!, tables)}`].filter(Boolean).join(" · ");
-  const cashWhere = payNow ? "counter" : "table";
+  const cashWhere = payNow || counter ? "counter" : "table";
 
   return (
     <div className="pad-tabs mx-auto min-h-dvh max-w-md bg-canvas sm:max-w-2xl">
@@ -1384,9 +1396,9 @@ export default function GuestOrder() {
                 </span>
                 <span className="min-w-0 flex-1 py-1.5">
                   <span className="block text-[14px] font-semibold leading-snug">
-                    {awaitingKitchen ? tx(lang, "Waiting for the kitchen to accept", "किचन ऑर्डर स्वीकारत आहे") : tx(lang, "Your food is being prepared", "तुमचं जेवण तयार होत आहे")}
+                    {awaitingKitchen ? (counter ? tx(lang, "Waiting for the café to accept", "कॅफे ऑर्डर पाहत आहे") : tx(lang, "Waiting for the kitchen to accept", "किचन ऑर्डर स्वीकारत आहे")) : tx(lang, "Your food is being prepared", "तुमचं जेवण तयार होत आहे")}
                   </span>
-                  <span className="block text-[12px] leading-snug text-muted">{tx(lang, "Pay after your food is served", "जेवण टेबलवर आल्यावर पैसे भरा")}</span>
+                  <span className="block text-[12px] leading-snug text-muted">{counter ? tx(lang, "You can pay as soon as the café accepts", "कॅफेने स्वीकारल्यावर लगेच पैसे भरू शकता") : tx(lang, "Pay after your food is served", "जेवण टेबलवर आल्यावर पैसे भरा")}</span>
                 </span>
                 {canOrderMore && (
                   <button
@@ -1727,14 +1739,18 @@ export default function GuestOrder() {
           onRate={(stars, text) =>
             feedbackActions.add({ customer: guest?.name ?? "Guest", stars, text: text || (stars >= 4 ? "Loved it" : "Not happy"), routed: stars >= 4 ? "google" : "private" })
           }
-          onClose={() => { setThanks(null); setSkipAsk(true); setView(thanks.token ? "orders" : "menu"); window.scrollTo({ top: 0 }); }}
+          onClose={() => { setThanks(null); finishing.current = false; setSkipAsk(true); setView(thanks.token ? "orders" : "menu"); window.scrollTo({ top: 0 }); }}
         >
-          {thanks.token && thanksOrder && thanksOrder.status !== "paid" && (
-            <div className="mt-3 border-t border-line pt-3">
-              <div className="mb-3 text-[14px] font-semibold">{statusLine(thanksOrder.status)}</div>
-              <StatusTrack status={thanksOrder.status} lang={lang} />
-            </div>
-          )}
+          {(() => {
+            // where the food stands: a paid order keeps its kitchen state until it's collected
+            const st = thanksOrder ? (thanksOrder.status === "paid" ? thanksOrder.kitchenStatus : thanksOrder.status) : undefined;
+            return thanks.token && st && st !== "served" && st !== "cancelled" ? (
+              <div className="mt-3 border-t border-line pt-3">
+                <div className="mb-3 text-[14px] font-semibold">{statusLine(st)}</div>
+                <StatusTrack status={st} lang={lang} />
+              </div>
+            ) : null;
+          })()}
         </ThankYou>
       )}
 
