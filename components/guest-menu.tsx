@@ -39,8 +39,9 @@ export function priceBounds(menu: MenuItem[]): [number, number] {
 }
 
 /** Within a group = any of (OR). Across groups = all of (AND). */
-export function applyFilters(menu: MenuItem[], f: MenuFilters, term: string, cats: Category[]) {
+export function applyFilters(menu: MenuItem[], f: MenuFilters, term: string, cats: Category[], nums?: Map<string, number>) {
   const q = term.trim().toLowerCase();
+  const asNo = /^\d{1,4}$/.test(q) ? Number(q) : null; // "12": dish number 12
   const catName = new Map(cats.map((c) => [c.id, c.name.toLowerCase()]));
   return menu.filter((m) => {
     if (f.diet === "veg" && m.diet !== "veg") return false;
@@ -50,7 +51,7 @@ export function applyFilters(menu: MenuItem[], f: MenuFilters, term: string, cat
     if (f.specials.length && !specialsOf(m).some((s) => f.specials.includes(s))) return false;
     if (f.cats.length && !f.cats.includes(m.categoryId)) return false;
     if (f.price && (m.price < f.price[0] || m.price > f.price[1])) return false;
-    if (q && !`${m.name} ${m.desc ?? ""} ${catName.get(m.categoryId) ?? ""}`.toLowerCase().includes(q)) return false;
+    if (q && !(asNo != null && nums?.get(m.id) === asNo) && !`${m.name} ${m.desc ?? ""} ${catName.get(m.categoryId) ?? ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -575,8 +576,11 @@ export function DishRow({
   onLess,
   lang,
   readOnly,
+  no,
 }: {
   m: MenuItem;
+  /** dish number on the menu (staff can add it by number) */
+  no?: number;
   qty: number;
   onOpen: () => void;
   onAdd: () => void;
@@ -612,6 +616,7 @@ export function DishRow({
         <span className="flex items-start gap-1.5">
           <span className="mt-[4px] flex shrink-0"><DietMark diet={m.diet} /></span>
           <span className="text-[15px] font-semibold leading-snug tracking-tight">
+            {no ? <span className="mr-1 text-[12.5px] font-semibold text-faint tnum">{no}.</span> : null}
             {niceName(m.name)}
             {isSpicy(m) && <span className="ml-1 text-[11px]" aria-label="Spicy">🌶</span>}
           </span>

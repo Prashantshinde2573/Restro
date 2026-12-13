@@ -177,7 +177,7 @@ export default function KitchenPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 px-4 pb-28 lg:grid-cols-3 lg:px-8 lg:pb-8">
+      <div className="grid gap-4 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:grid-cols-3 lg:px-8 lg:pb-8">
         {columns.map((c) => {
           const list = listOf(c.key);
           return (

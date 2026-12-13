@@ -45,7 +45,7 @@ export async function backupRestaurant(rid: string) {
 async function prune(rid: string) {
   const db = admin();
   const { data } = await db.storage.from(BUCKET).list(rid, { limit: 1000 });
-  const cutoff = new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const cutoff = new Date(Date.now() + 5.5 * 3600_000 - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10); // India date, like the file names
   const old = (data ?? []).filter((f) => f.name.replace(".json", "") < cutoff).map((f) => `${rid}/${f.name}`);
   if (old.length) await db.storage.from(BUCKET).remove(old);
   return old.length;

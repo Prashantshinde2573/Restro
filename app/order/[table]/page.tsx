@@ -33,7 +33,7 @@ import { CouponBox, PayPanel, ThankYou, guestCouponOff } from "@/components/gues
 import { GuestCountScreen } from "@/components/guest-count";
 import { gstRate, halfGstLabel, inr, minutesSince } from "@/lib/format";
 import { capacity, isShared, joinedName, tableActions, useAllTables } from "@/lib/tables";
-import { callActions, googleReviewLink, cloudConfigured, currentOutletId, guestCanCancel, feedbackActions, liveCalls, useCalls, guestActions, orderActions, orderingOpen, sessionActions, useAccount, useAllMenu, useCategories, useFeature, useMenu, useOrders, useSettings } from "@/lib/live";
+import { callActions, googleReviewLink, cloudConfigured, currentOutletId, guestCanCancel, feedbackActions, liveCalls, useCalls, guestActions, orderActions, orderingOpen, sessionActions, useAccount, useAllMenu, useCategories, useDishNumbers, useFeature, useMenu, useOrders, useSettings } from "@/lib/live";
 import { useReady } from "@/lib/store";
 import { cloudSignOut, ensureGuest, gatewayFor, guestCoupon, guestCouponsOn, guestStamps, payStatus, reloadLists, useCloud, type GatewayInfo, type GuestCoupon } from "@/lib/cloud";
 import { payOnline } from "@/lib/gateway-checkout";
@@ -109,6 +109,7 @@ export default function GuestOrder() {
   const everyDish = useAllMenu(); // a brand-wide stamp card's free dish can be on another outlet's menu
   const menu = useMemo(() => menuAll.filter((m) => m.available), [menuAll]);
   const cats = useCategories();
+  const dishNo = useDishNumbers();
   const tables = useAllTables(); // every outlet: the QR link names the table
   const allOrders = useOrders();
   const t = counter ? undefined : tables.find((x) => x.id.toUpperCase() === table) ?? tables.find((x) => x.name.toUpperCase() === table);
@@ -541,10 +542,20 @@ export default function GuestOrder() {
         ? [{ method: "upi", amount: waiting.upiPart ?? 0 }, { method: "cash", amount: waiting.amount - (waiting.upiPart ?? 0) }]
         : [{ method: waiting.kind, amount: waiting.amount }];
     if (waiting.payFirst) {
+      // Cancelled (by the guest) or not accepted (by the café): no thank-you, back to My orders.
+      if (os.every((o) => o.status === "cancelled")) {
+        setWaiting(null);
+        setConfirmed(null);
+        setView("orders");
+        window.scrollTo({ top: 0 });
+        toast(os.every((o) => o.cancelledBy === "guest") ? tx(lang, "Order cancelled", "ऑर्डर रद्द केली") : tx(lang, "The café didn't accept this order. Please ask at the counter.", "कॅफेने ही ऑर्डर स्वीकारली नाही. कृपया काउंटरवर विचारा."));
+        return;
+      }
       // Pay-first: staff accept the order once they have the cash/card payment at the counter.
-      if (os.every((o) => o.status !== "new")) {
-        const online = os[0].gateway ? os.flatMap((o) => o.prepaid ?? []) : [];
-        setThanks({ payments: online.length ? online : payments, orderNo: os[0].number, orderId: os[0].id, token: true });
+      const live = os.filter((o) => o.status !== "cancelled");
+      if (live.every((o) => o.status !== "new")) {
+        const online = live[0].gateway ? live.flatMap((o) => o.prepaid ?? []) : [];
+        setThanks({ payments: online.length ? online : payments, orderNo: live[0].number, orderId: live[0].id, token: true });
         setWaiting(null);
         setConfirmed(null);
       }
@@ -648,7 +659,7 @@ export default function GuestOrder() {
 
 
   // ---- menu: search + filters ----
-  const shownItems = useMemo(() => applyFilters(menu, filters, q, cats), [menu, filters, q, cats]);
+  const shownItems = useMemo(() => applyFilters(menu, filters, q, cats, dishNo), [menu, filters, q, cats, dishNo]);
   const grouped = useMemo(
     () => cats.map((c) => ({ c, items: shownItems.filter((m) => m.categoryId === c.id) })).filter((g) => g.items.length),
     [cats, shownItems],
@@ -1235,7 +1246,7 @@ export default function GuestOrder() {
                 </h2>
                 <div className="divide-y divide-line/70 rounded-[20px] bg-surface px-4 ring-1 ring-line/60">
                   {items.map((m) => (
-                    <DishRow key={m.id} m={m} qty={qtyOf(m.id)} onOpen={() => setDetail(m)} onAdd={() => tapAdd(m)} onLess={() => tapLess(m)} lang={lang} readOnly={!canAdd} />
+                    <DishRow key={m.id} m={m} no={dishNo.get(m.id)} qty={qtyOf(m.id)} onOpen={() => setDetail(m)} onAdd={() => tapAdd(m)} onLess={() => tapLess(m)} lang={lang} readOnly={!canAdd} />
                   ))}
                 </div>
               </section>

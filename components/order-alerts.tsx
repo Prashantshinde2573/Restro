@@ -258,7 +258,7 @@ export function OrderAlerts() {
     } catch {}
   };
   return (
-    <div className="fixed inset-x-3 bottom-[88px] z-40 mx-auto flex max-w-md items-center gap-3 rounded-[18px] bg-ink px-4 py-3 text-canvas shadow-float lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
+    <div className="fixed inset-x-3 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-[18px] bg-ink px-4 py-3 text-canvas shadow-float lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
       <BellRing size={18} className="shrink-0 text-saffron" />
       <span className="flex-1 text-[13.5px]">{L("Get a ping for new orders, bill requests and payments?")}</span>
       <button

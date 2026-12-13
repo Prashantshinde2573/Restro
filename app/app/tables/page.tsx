@@ -6,7 +6,7 @@ import { useCloud } from "@/lib/cloud";
 import clsx from "clsx";
 import Link from "next/link";
 import { Check, Clock, LayoutGrid, Link2, LogOut, Merge, Minus, Plus, Printer, QrCode, ReceiptText, Settings2, Smartphone, SprayCan, Unlink, Users, UserPlus, ZoomIn } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Empty, Hint, Page, PageHeader, Pill, Segmented, Sheet } from "@/components/ui";
 import { ScanQr } from "@/components/qr";
 import dynamic from "next/dynamic";
@@ -41,6 +41,41 @@ function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChan
   );
 }
 
+/**
+ * The dishes on a table card, one per line. As many as fit the card at its current size;
+ * when some don't fit, the last line says "+N more". Re-measures when the card is resized.
+ */
+function DishLines({ lines, className }: { lines: { qty: number; name: string }[]; className: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(lines.length);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const row = el.firstElementChild as HTMLElement | null;
+      const h = row?.offsetHeight || 1;
+      const rows = Math.max(1, Math.floor(el.clientHeight / h));
+      setFit(lines.length <= rows ? lines.length : Math.max(0, rows - 1));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [lines.length]);
+  const more = lines.length - fit;
+  return (
+    <div ref={box} className={clsx("my-1 min-h-0 flex-1 overflow-hidden leading-snug text-ink/80", className)}>
+      {lines.slice(0, Math.max(fit, 1)).map((l, i) => (
+        <div key={i} className="flex min-w-0 gap-1">
+          <span className="shrink-0 font-semibold tnum">{l.qty}×</span>
+          <span className="min-w-0 truncate">{l.name}</span>
+        </div>
+      ))}
+      {more > 0 && fit > 0 && <div className="font-semibold text-muted">{L("+{0} more", more)}</div>}
+    </div>
+  );
+}
+
 /** Table box size, 1 (small) to 5 (big): the zoom button next to QR codes opens a slider; kept on this device. */
 const SIZE_KEY = "restropi.tableSize";
 const SIZES: Record<number, { cols: string; name: string; info: string; pad: string }> = {
@@ -71,6 +106,17 @@ export default function TablesPage() {
     try { localStorage.setItem(SIZE_KEY, String(v)); } catch {}
   };
   const [selId, setSelId] = useState<string | null>(null);
+  // back from New order ("Add more"): open that table again, so there's no hunting for it in a rush
+  useEffect(() => {
+    try {
+      const u = new URL(window.location.href);
+      const t = u.searchParams.get("t");
+      if (!t) return;
+      setSelId(t);
+      u.searchParams.delete("t");
+      window.history.replaceState(null, "", u.pathname + u.search);
+    } catch {}
+  }, []);
   const [qr, setQr] = useState(false);
   const [seat, setSeat] = useState<{ tableId: string; guests: number } | null>(null);
   const [pay, setPay] = useState<{ tableId: string; party: Party; label: string } | null>(null);
@@ -91,7 +137,8 @@ export default function TablesPage() {
   const shown = tables.filter((t) => zone === "all" || t.zone === zone);
   const busy = tables.filter((t) => t.parties.length).length;
   const shared = tables.filter(isShared).length;
-  const toClean = tables.filter((t) => t.cleaning).length;
+  const cleanOn = outlet.tableCleaning !== false;
+  const toClean = cleanOn ? tables.filter((t) => t.cleaning).length : 0;
   const pending = tables.flatMap((t) => t.parties.filter((p) => p.pendingApproval).map((p) => ({ t, p })));
 
   const partyOrders = (tableId: string, partyId: string) =>
@@ -132,11 +179,22 @@ export default function TablesPage() {
                 const total = tableTotal(t);
                 const hasPending = t.parties.some((p) => p.pendingApproval);
                 const toConfirm = t.parties.some((p) => p.paymentPending);
+                // what's on this table right now, oldest first, one dish per line
+                const onTable = t.parties.length
+                  ? getOrders()
+                      .filter((o) => o.tableId === t.id && o.status !== "paid" && o.status !== "cancelled")
+                      .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+                      .flatMap((o) => o.lines)
+                  : [];
+                const pendingParties = t.parties.filter((p) => p.pendingApproval && partyOrders(t.id, p.id).length);
                 return (
-                  <button
+                  <div
                     key={t.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelId(t.id)}
-                    className={clsx(
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelId(t.id); } }}
+                    className={clsx("cursor-pointer overflow-hidden",
                       "relative flex flex-col justify-between text-left transition active:scale-[.97]",
                       SIZES[size].pad,
                       s.tile,
@@ -145,7 +203,7 @@ export default function TablesPage() {
                       (hasPending || toConfirm) && "ring-2 ring-saffron",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-1">
+                    <div className="flex shrink-0 items-start justify-between gap-1">
                       <span className={clsx("font-semibold tracking-tight", SIZES[size].name)}>
                         {t.name}
                         {joined.length > 0 && <span className="ml-1 text-[13px] font-semibold text-jade lg:text-[14px]">+{joined.map((x) => x.name).join(" +")}</span>}
@@ -157,11 +215,26 @@ export default function TablesPage() {
                           ))}
                         </span>
                       ) : (
-                        <span className={clsx("mt-2 h-2.5 w-2.5 rounded-full", st === "free" && t.cleaning ? "bg-rose" : s.dot, st === "billing" && "animate-pulse")} />
+                        <span className={clsx("mt-2 h-2.5 w-2.5 rounded-full", st === "free" && cleanOn && t.cleaning ? "bg-rose" : s.dot, st === "billing" && "animate-pulse")} />
                       )}
                     </div>
-                    <div className={clsx("leading-tight text-muted", SIZES[size].info)}>
-                      {t.cleaning ? (
+                    {onTable.length > 0 && size >= 2 && (
+                      <DishLines lines={onTable} className={SIZES[size].info} />
+                    )}
+                    {pendingParties.length > 0 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          pendingParties.forEach((p) => acceptParty(t.id, t.name, p.id));
+                          toast(L("{0} accepted · order went to the kitchen", t.name));
+                        }}
+                        className={clsx("mb-1 flex w-full shrink-0 items-center justify-center gap-1 rounded-full bg-saffron font-semibold text-white hover:brightness-95", size <= 2 ? "h-6 text-[11px]" : "h-8 text-[13px]")}
+                      >
+                        <Check size={size <= 2 ? 12 : 14} /> {L("Accept")}
+                      </button>
+                    )}
+                    <div className={clsx("shrink-0 leading-tight text-muted", SIZES[size].info)}>
+                      {cleanOn && t.cleaning ? (
                         <span className="flex items-center gap-1 font-semibold text-rose"><SprayCan size={12} /> <span className="truncate">{t.cleaning.toName ? L("Clean · {0}", t.cleaning.toName) : L("To clean")}</span></span>
                       ) : st === "free" && <span className="flex items-center gap-1"><Users size={12} /> {cap} {L("seats")}</span>}
                       {st === "reserved" && t.reservedAt && <span>{timeAgo(t.reservedAt)}</span>}
@@ -174,7 +247,7 @@ export default function TablesPage() {
                         </>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
   };
   // tables grouped by their area (Indoor, Outdoor…), in the order the areas were made
@@ -273,7 +346,7 @@ export default function TablesPage() {
               {(Object.keys(statusStyle) as TableStatus[]).map((k) => (
                 <span key={k} className="flex items-center gap-1.5"><span className={clsx("h-2 w-2 rounded-full", statusStyle[k].dot)} />{L(statusStyle[k].label)}</span>
               ))}
-              <span className="flex items-center gap-1.5"><SprayCan size={12} className="text-rose" />{L("To clean")}</span>
+              {cleanOn && <span className="flex items-center gap-1.5"><SprayCan size={12} className="text-rose" />{L("To clean")}</span>}
               <span className="flex items-center gap-1.5"><span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-ink text-[8px] font-bold text-canvas">A</span>{L("Shared table, one bill per party")}</span>
             </div>
           </div>
@@ -292,7 +365,7 @@ export default function TablesPage() {
               {isShared(sel) && <Pill tone="neutral">{sel.parties.length} {L("bills")}</Pill>}
             </div>
 
-            <CleanCard table={sel} onChange={() => setCleanId(sel.id)} />
+            {cleanOn && <CleanCard table={sel} onChange={() => setCleanId(sel.id)} />}
 
             {sel.parties.length === 0 && (
               <Button size="lg" className="w-full" onClick={() => openSeat(sel)}><Users size={18} /> {L("Seat guests")}</Button>
@@ -357,17 +430,38 @@ export default function TablesPage() {
                       )}
                     </div>
                   )}
+                  {(() => {
+                    // what this table ordered, round by round: no need to open Orders in a rush
+                    const lines = partyOrders(sel.id, p.id)
+                      .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+                      .flatMap((o) => o.lines.map((l) => ({ l, o })));
+                    if (!lines.length) return null;
+                    return (
+                      <div className="border-t border-line/80 px-4 py-2.5">
+                        {lines.map(({ l, o }, i) => (
+                          <div key={i} className="flex items-center gap-2 py-1 text-[14px]">
+                            <b className="tnum w-7 shrink-0">{l.qty}×</b>
+                            <span className="min-w-0 flex-1 truncate">{l.name}{l.note && <span className="text-[12px] text-saffron"> · {L(l.note)}</span>}</span>
+                            {(l.addOn || (l.round ?? 1) > 1) && <span className="shrink-0 text-[11.5px] font-medium text-sky">{L("Added")}</span>}
+                            <span className="shrink-0 text-[12px] text-muted">
+                              {l.servedAt ? L("Served") : l.done || o.status === "ready" ? L("Ready") : o.status === "new" ? L("New") : o.status === "preparing" ? L("Cooking") : o.status === "served" ? L("Served") : L("In kitchen")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-wrap gap-2 border-t border-line/80 bg-sunken/30 p-3">
                     {p.pendingApproval && partyOrders(sel.id, p.id).length ? (
                       <Button size="sm" onClick={() => { acceptParty(sel.id, sel.name, p.id); toast(L("Party {0} accepted · their order went to the kitchen", p.id)); }}><Check size={15} /> {L("Accept order")}</Button>
                     ) : (
-                      <Link href={`/app/pos?table=${sel.name}&party=${p.id}`}><Button size="sm"><Plus size={15} /> {L("Add to order")}</Button></Link>
+                      <Link href={`/app/pos?table=${encodeURIComponent(sel.name)}&party=${p.id}&back=${encodeURIComponent(`/app/tables?t=${sel.id}`)}`}><Button size="sm"><Plus size={15} /> {partyOrders(sel.id, p.id).length ? L("Add more") : L("Add to order")}</Button></Link>
                     )}
                     {p.total && !claim && canCharge ? (
                       <Button size="sm" variant="tinted" onClick={() => setPay({ tableId: sel.id, party: p, label: isShared(sel) ? `${sel.name} · Party ${p.id}` : `Table ${sel.name}` })}><ReceiptText size={15} /> {L("Charge")} {inr(Math.round(p.total * (1 + gstRate())))}</Button>
                     ) : null}
                     {!partyOrders(sel.id, p.id).length && !claim && (p.paid ? (
-                      <Button size="sm" variant="plain" onClick={() => { tableActions.close(sel.id, p.id, "guests left", { paid: true }); toast(isShared(sel) ? L("Party {0} left · table to clean", p.id) : L("{0} · to clean", sel.name)); if (sel.parties.length <= 1) setSelId(null); }}>
+                      <Button size="sm" variant="plain" onClick={() => { tableActions.close(sel.id, p.id, "guests left", { paid: true }); toast(isShared(sel) ? (cleanOn ? L("Party {0} left · table to clean", p.id) : L("Party {0} left", p.id)) : cleanOn ? L("{0} · to clean", sel.name) : L("{0} is free", sel.name)); if (sel.parties.length <= 1) setSelId(null); }}>
                         <LogOut size={15} /> {L("Guests left")}</Button>
                     ) : (
                       <Button size="sm" variant="plain" onClick={() => { tableActions.close(sel.id, p.id, "freed, no order"); toast(isShared(sel) ? `Party ${p.id} removed · no order` : `${sel.name} is free`); if (sel.parties.length <= 1) setSelId(null); }}>
@@ -393,7 +487,7 @@ export default function TablesPage() {
                 <Button size="sm" variant="plain" onClick={() => setJoining(true)} title={L("Big group: join a free table to {0}. It separates by itself when they leave.", sel.name)}>
                   <Link2 size={15} /> {L("Join a table")}</Button>
               )}
-              {!sel.cleaning && (
+              {cleanOn && !sel.cleaning && (
                 <Button size="sm" variant="plain" onClick={() => setCleanId(sel.id)} title={L("Send someone to clean this table")}>
                   <SprayCan size={15} /> {L("Clean table")}</Button>
               )}

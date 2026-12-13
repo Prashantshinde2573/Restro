@@ -11,7 +11,7 @@ import { Check, SprayCan, UsersRound } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { hasPerm, inOutlet, type Member } from "@/lib/access";
 import { sinceShort } from "@/lib/format";
-import { useCurrentOutlet, useMe, useMembers, useOutlets } from "@/lib/live";
+import { cleaningOn, useCurrentOutlet, useMe, useMembers, useOutlets } from "@/lib/live";
 import { useFresh } from "@/lib/store";
 import { tableActions, useAllTables } from "@/lib/tables";
 import type { Table } from "@/lib/types";
@@ -111,13 +111,14 @@ export function CleanCard({ table, onChange }: { table: Table; onChange: () => v
 /** Tables of the outlet on screen that still need cleaning (for people who work the tables). */
 export function useTablesToClean() {
   const tables = useAllTables();
+  useOutlets(); // re-check when the owner turns "Tables to clean" on or off
   const outlet = useCurrentOutlet();
   const me = useMe();
   if (!me || !hasPerm(me, "tables")) {
     // someone without the tables screen still sees the tables they were sent to
-    return tables.filter((t) => t.cleaning?.to && t.cleaning.to === me?.id);
+    return tables.filter((t) => t.cleaning?.to && t.cleaning.to === me?.id && cleaningOn(t.outletId));
   }
-  return tables.filter((t) => t.cleaning && (!t.outletId || !outlet.id || t.outletId === outlet.id) && (!t.outletId || inOutlet(me, t.outletId)));
+  return tables.filter((t) => t.cleaning && cleaningOn(t.outletId) && (!t.outletId || !outlet.id || t.outletId === outlet.id) && (!t.outletId || inOutlet(me, t.outletId)));
 }
 
 /** "Needs you now": the tables I was sent to (with Cleaned), then the rest. */
@@ -176,7 +177,7 @@ export function CleanAlerts() {
       if (was === now) continue;
       seen.current.set(t.id, now);
       const c = t.cleaning;
-      if (!c) continue;
+      if (!c || !cleaningOn(t.outletId)) continue;
       if (!c.to && Date.now() - Date.parse(c.since) > 30 * 60_000) continue; // left long ago: no ping, it's on the list
       if (c.to) {
         // sent to me (by someone else): always, whatever outlet is on screen

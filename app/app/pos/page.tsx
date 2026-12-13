@@ -5,7 +5,7 @@ import { hasCounter, hasTables } from "@/lib/access";
 import clsx from "clsx";
 import { ChevronDown, Mic, Minus, Plus, Search, Send, Trash2, X, Check } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Chips, DietMark, Segmented, Sheet } from "@/components/ui";
 import { PhotoSlide } from "@/components/menu-bits";
 import { niceName } from "@/components/guest-menu";
@@ -16,7 +16,7 @@ const Checkout = dynamic(() => import("@/components/checkout").then((m) => m.Che
 import { GuestCount } from "@/components/guest-count";
 const VoiceOrder = dynamic(() => import("@/components/voice").then((m) => m.VoiceOrder), { ssr: false });
 import { ItemSheet } from "@/components/item-sheet";
-import { getOrders, orderActions, useCan, useOrders, useMenu, useCategories, useCurrentOutlet, useFeature, useMe } from "@/lib/live";
+import { getOrders, orderActions, useCan, useOrders, useMenu, useCategories, useCurrentOutlet, useDishNumbers, useFeature, useMe } from "@/lib/live";
 import { useToast } from "@/components/toast";
 import { useT, L } from "@/lib/i18n";
 import { capacity, getTable, isShared, joinedName, seatsFree, tableActions, tableState, useLiveTables } from "@/lib/tables";
@@ -38,6 +38,13 @@ export default function PosPage() {
 function PosScreen() {
   const { t } = useT();
   const params = useSearchParams();
+  const router = useRouter();
+  // came from Orders / Tables ("Add more"): go back there after sending, and (counter orders) add into that order
+  const backTo = (() => {
+    const b = params.get("back");
+    return b && /^\/app(\/[a-z-]*)?(\?[\w=&%-]*)?$/.test(b) ? b : null;
+  })();
+  const addToId = params.get("addTo");
   const toast = useToast();
   const me = useMe();
   const menu = useMenu();
@@ -69,12 +76,15 @@ function PosScreen() {
   const [sent, setSent] = useState(false);
   const [customize, setCustomize] = useState<MenuItem | null>(null);
 
+  const dishNo = useDishNumbers();
+  // a number typed in search ("12") finds dish number 12; words find names
+  const qNo = /^\d{1,4}$/.test(q.trim()) ? Number(q.trim()) : null;
   const items = useMemo(
     () =>
       menu.filter(
-        (m) => (cat === "all" || m.categoryId === cat) && (!q || m.name.toLowerCase().includes(q.toLowerCase())),
+        (m) => (cat === "all" || m.categoryId === cat || qNo != null) && (!q || (qNo != null ? dishNo.get(m.id) === qNo : m.name.toLowerCase().includes(q.toLowerCase()))),
       ),
-    [menu, cat, q],
+    [menu, cat, q, qNo, dishNo],
   );
 
   const add = (item: MenuItem, qty = 1, note?: string, unitPrice?: number, size?: string) => {
@@ -117,6 +127,15 @@ function PosScreen() {
 
   const [sentIds, setSentIds] = useState<string[]>([]); // takeaway/delivery orders sent but not paid yet
   const allOrders = useOrders();
+  // "Add more" to a counter / takeaway / delivery order: the dishes go into that order (one bill)
+  const addInto = addToId ? allOrders.find((o) => o.id === addToId && o.type !== "dine-in" && o.status !== "paid" && o.status !== "cancelled" && !o.payClaim && !o.payPreference) : undefined;
+  useEffect(() => {
+    if (!addInto) return;
+    setType(addInto.type);
+    setSentIds((x) => (x.includes(addInto.id) ? x : [...x, addInto.id])); // its bill is charged together
+    if (addInto.customer) setCust(addInto.customer.replace(/^(Counter|Takeaway|Delivery) · /, ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addInto?.id]);
   const sentTotal = allOrders.filter((o) => sentIds.includes(o.id) && o.status !== "paid" && o.status !== "cancelled").reduce((s, o) => s + o.lines.reduce((a, l) => a + l.qty * l.price, 0), 0);
   const running = type === "dine-in" ? pty?.total ?? 0 : sentTotal;
   const chargeAmount = running + (sent ? 0 : subtotal);
@@ -132,6 +151,18 @@ function PosScreen() {
   };
 
   const sendKitchen = (): { id: string; pid: string | null } => {
+    if (addInto && type === addInto.type) {
+      const ok = orderActions.staffAddOn(
+        addInto.id,
+        lines.map((l) => ({ itemId: l.item.id, name: sizedName(l.item.name, l.size), qty: l.qty, price: priceOf(l), station: l.item.station, note: l.note })),
+      );
+      if (ok) {
+        setSent(true);
+        setSentIds((x) => (x.includes(addInto.id) ? x : [...x, addInto.id]));
+        toast(L("Added {0} items to #{1}", count, addInto.number));
+        return { id: addInto.id, pid: null };
+      }
+    }
     const pid = ensureParty();
     if (tb && pid) {
       const cur = getTable(tb.id)!.parties.find((p) => p.id === pid);
@@ -245,7 +276,7 @@ function PosScreen() {
           {noTable && <p className="col-span-2 -mb-1 text-center text-[13px] font-medium text-saffron">{L("Pick a table first")}</p>}
           {needGuests && lines.length > 0 && !noTable && <p className="col-span-2 -mb-1 text-center text-[13px] font-medium text-saffron">{L("Choose how many guests")}</p>}
           {waitingPay && <p className="col-span-2 -mb-1 text-center text-[13px] font-medium text-saffron">{L("This bill is marked paid · waiting for the owner's OK")}</p>}
-          <Button variant="tinted" size="lg" className="!px-3 whitespace-nowrap !text-[15px]" disabled={!lines.length || sent || noTable || needGuests} onClick={() => sendKitchen()}>
+          <Button variant="tinted" size="lg" className="!px-3 whitespace-nowrap !text-[15px]" disabled={!lines.length || sent || noTable || needGuests} onClick={() => { sendKitchen(); if (backTo) router.push(backTo); }}>
             {sent ? <><Check size={18} /> {L("Sent")}</> : <><Send size={17} /> {t("sendKitchen")}</>}
           </Button>
           {canCharge && (
@@ -276,7 +307,16 @@ function PosScreen() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={t("search")}
+                onKeyDown={(e) => {
+                  // number + Enter: add that dish and clear, ready for the next number
+                  if (e.key !== "Enter" || qNo == null || items.length !== 1) return;
+                  const m = items[0];
+                  if (!m.available) return;
+                  if (needsChoice(m)) setCustomize(m);
+                  else add(m);
+                  setQ("");
+                }}
+                placeholder={L("Search, or type a dish number")}
                 className="h-11 w-full rounded-ctl bg-surface pl-10 pr-9 text-[15px] outline-none placeholder:text-faint focus:ring-1 focus:ring-jade/40"
               />
               {q && (
@@ -317,7 +357,7 @@ function PosScreen() {
                           <span className="min-w-0 flex-1">
                             <span className="flex items-start gap-1.5">
                               <span className="mt-[3px] flex shrink-0"><DietMark diet={m.diet} /></span>
-                              <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{niceName(m.name)}</span>
+                              <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{dishNo.get(m.id) ? <span className="mr-1 text-[12px] font-semibold text-faint tnum">{dishNo.get(m.id)}.</span> : null}{niceName(m.name)}</span>
                             </span>
                             <span className="mt-0.5 flex items-center gap-1.5 pl-5 text-[12.5px]">
                               <span className="font-semibold tnum">{hasSizes(m) ? L("from {0}", inr(fromPrice(m))) : inr(m.price)}</span>
@@ -352,7 +392,7 @@ function PosScreen() {
 
       {/* Cart bar on phones */}
       {(count > 0 || running > 0) && (
-        <div className="fixed inset-x-3 bottom-[76px] z-30 lg:hidden">
+        <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 lg:hidden">
           <button onClick={() => setCartOpen(true)} className="flex w-full animate-pop items-center gap-3 rounded-[18px] bg-jade px-4 py-3.5 text-white shadow-float">
             <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white/20 px-2 text-[13px] font-bold tnum">{count}</span>
             <span className="flex-1 text-left text-[15px] font-semibold">{L("View order ·")} {label}</span>
@@ -445,7 +485,7 @@ function PosScreen() {
           let pid: string | null = pty?.id ?? party;
           if (!sent && lines.length) {
             const r = sendKitchen();
-            ids.push(r.id);
+            if (!ids.includes(r.id)) ids.push(r.id);
             pid = r.pid ?? pid;
           }
           const dineIn = type === "dine-in" && !!tb && !!pid;

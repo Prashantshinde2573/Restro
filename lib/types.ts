@@ -46,6 +46,8 @@ export interface Outlet {
   /** the outlet's Google review link (Business Profile → Ask for reviews): happy guests post their own review there */
   googleReview?: string;
   acceptCard?: boolean; // card machine at the counter
+  /** "Tables to clean" (after guests pay and leave). Off = never marked, no alerts. Empty = on. */
+  tableCleaning?: boolean;
   stamps?: StampProgram; // stamp card (loyalty), set by the owner
   sort?: number;
   /** Old (before every outlet had its own menu); no longer used. */
@@ -96,6 +98,7 @@ export interface OutletSettings {
   billFooter?: string; // printed at the bottom of the bill
   googleReview?: string;
   acceptCard?: boolean;
+  tableCleaning?: boolean;
 }
 
 export interface MenuItem {
