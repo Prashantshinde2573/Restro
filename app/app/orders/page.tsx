@@ -54,6 +54,8 @@ export default function OrdersPage() {
   const [unpayAsk, setUnpayAsk] = useState<Order | null>(null);
   const claims = pendingClaims(list);
   /** Charging an order at a table charges the party's whole bill. */
+  /** Paid, but the food isn't out yet: it stays under Open until it's served / picked up. */
+  const inKitchen = (o: Order) => o.status === "paid" && !!o.kitchenStatus;
   const billFor = (o: Order) => (o.tableId ? partyOpenOrders(o.tableId, o.partyId ?? "A").filter((x) => !x.payClaim) : [o]);
 
   // the bill can be taken any time after the order is accepted (not only once served):
@@ -65,7 +67,7 @@ export default function OrdersPage() {
 
   const isOnline = (o: Order) => ["whatsapp", "swiggy", "zomato", "qr"].includes(o.channel);
   const match = (o: Order, f: Filter) =>
-    f === "open" ? !["paid", "cancelled"].includes(o.status) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" || readyToServe(o).length > 0 : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
+    f === "open" ? !["paid", "cancelled"].includes(o.status) || inKitchen(o) : f === "confirm" ? !!o.payClaim && !["paid", "cancelled"].includes(o.status) : f === "online" ? isOnline(o) && !["paid", "cancelled"].includes(o.status) : f === "ready" ? o.status === "ready" || (o.status === "paid" && o.kitchenStatus === "ready") || readyToServe(o).length > 0 : f === "all" ? true : o.status === "paid" && new Date(o.createdAt).getTime() >= startOfDay();
   const shown = useMemo(
     () => list.filter((o) => match(o, filter)).sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || b.number - a.number),
     [list, filter],
@@ -112,6 +114,15 @@ export default function OrdersPage() {
   type Step = { label: string; onClick: () => void; tone?: "primary" | "dark" } | null;
   /** The one next step for a card. */
   const nextStep = (o: Order): Step => {
+    // paid already, food still in the kitchen: move it along there (the bill stays paid)
+    if (inKitchen(o)) {
+      const k = o.kitchenStatus;
+      if (k === "accepted") return { label: "Mark cooking", onClick: () => setStatus(o, "preparing", "Kitchen started"), tone: "dark" };
+      if (k === "preparing") return { label: "Mark ready", onClick: () => setStatus(o, "ready", "Marked ready"), tone: "dark" };
+      return pickup(o) || !o.tableId
+        ? { label: "Picked up", onClick: () => setStatus(o, "served", `Token ${o.number} picked up`), tone: "dark" }
+        : { label: "Mark served", onClick: () => setStatus(o, "served", "Marked served"), tone: "dark" };
+    }
     if (o.payClaim && o.status !== "paid" && o.status !== "cancelled")
       return canConfirm ? { label: "Money received", onClick: () => { confirmPayment(o.payClaim!.id); toast(L("Payment confirmed · #{0} closed", o.number)); } } : null;
     if (payingOnline(o)) return null; // the guest is paying online: it accepts itself once paid
@@ -228,6 +239,10 @@ export default function OrdersPage() {
               ) : chargeable(sel) ? (
                 <Button size="lg" className="flex-1" onClick={() => { setPay(billFor(sel)); setSelId(null); }}>{L("Charge")} {inr(billFor(sel).reduce((s, o) => s + billOf(o), 0))}</Button>
               ) : null}
+              {inKitchen(sel) && (() => {
+                const st = nextStep(sel);
+                return st ? <Button size="lg" className="flex-1" onClick={st.onClick}>{L(st.label)}</Button> : null;
+              })()}
               {sel.status === "paid" && canEditPay && (
                 <Button size="lg" variant="tinted" className="flex-1" onClick={() => setEdit({ order: sel, rows: (sel.payments ?? []).map((p) => ({ ...p })) })}>
                   <PenLine size={17} /> {L("Change how it was paid")}</Button>
