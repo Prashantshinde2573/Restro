@@ -115,6 +115,7 @@ function Flags({ o, action }: { o: Order; action?: Step }) {
       {payingOnline(o) && live && <span className={clsx(pill, "bg-jade-soft text-jade-deep")}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-jade" /> {L("Paying online…")}</span>}
       {live && o.cancelRequest && <span className={clsx(pill, "bg-rose text-white")}>{L("Cancel?")}</span>}
       {live && o.lines.some((l) => l.addOn && !l.done) && <span className={clsx(pill, "bg-saffron text-white")}>{L("+ Add-on")}</span>}
+      {o.status === "paid" && o.kitchenStatus && <span className={clsx(pill, "bg-jade-soft text-jade-deep")}>{o.kitchenStatus === "ready" ? L("Paid · food ready") : L("Paid · food in the kitchen")}</span>}
       {o.status === "new" && o.channel === "qr" && !action && !payingOnline(o) && <span className={clsx(pill, "bg-saffron-soft text-saffron")}>{L("Waiting to be accepted")}</span>}
       {o.status === "cancelled" && o.cancelledBy === "guest" && <span className={clsx(pill, "bg-rose-soft text-rose")}>{L("Cancelled by guest")}</span>}
       {o.payPreference && o.payPreference !== "online" && live && !o.payClaim && <span className={clsx(pill, "bg-sky-soft text-sky")}><Wallet size={11} /> {L("Bill ·")} {methodLabel[o.payPreference]}</span>}
