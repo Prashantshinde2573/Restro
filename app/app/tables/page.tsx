@@ -144,11 +144,22 @@ export default function TablesPage() {
                 const total = tableTotal(t);
                 const hasPending = t.parties.some((p) => p.pendingApproval);
                 const toConfirm = t.parties.some((p) => p.paymentPending);
+                // what's on this table right now, oldest first, one dish per line
+                const onTable = t.parties.length
+                  ? getOrders()
+                      .filter((o) => o.tableId === t.id && o.status !== "paid" && o.status !== "cancelled")
+                      .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+                      .flatMap((o) => o.lines)
+                  : [];
+                const pendingParties = t.parties.filter((p) => p.pendingApproval && partyOrders(t.id, p.id).length);
                 return (
-                  <button
+                  <div
                     key={t.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelId(t.id)}
-                    className={clsx(
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelId(t.id); } }}
+                    className={clsx("cursor-pointer overflow-hidden",
                       "relative flex flex-col justify-between text-left transition active:scale-[.97]",
                       SIZES[size].pad,
                       s.tile,
@@ -157,7 +168,7 @@ export default function TablesPage() {
                       (hasPending || toConfirm) && "ring-2 ring-saffron",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-1">
+                    <div className="flex shrink-0 items-start justify-between gap-1">
                       <span className={clsx("font-semibold tracking-tight", SIZES[size].name)}>
                         {t.name}
                         {joined.length > 0 && <span className="ml-1 text-[13px] font-semibold text-jade lg:text-[14px]">+{joined.map((x) => x.name).join(" +")}</span>}
@@ -172,7 +183,29 @@ export default function TablesPage() {
                         <span className={clsx("mt-2 h-2.5 w-2.5 rounded-full", st === "free" && cleanOn && t.cleaning ? "bg-rose" : s.dot, st === "billing" && "animate-pulse")} />
                       )}
                     </div>
-                    <div className={clsx("leading-tight text-muted", SIZES[size].info)}>
+                    {onTable.length > 0 && size >= 2 && (
+                      <div className={clsx("my-1 min-h-0 flex-1 overflow-hidden leading-snug text-ink/80", SIZES[size].info)}>
+                        {onTable.map((l, i) => (
+                          <div key={i} className="flex min-w-0 gap-1">
+                            <span className="shrink-0 font-semibold tnum">{l.qty}×</span>
+                            <span className="min-w-0 truncate">{l.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {pendingParties.length > 0 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          pendingParties.forEach((p) => acceptParty(t.id, t.name, p.id));
+                          toast(L("{0} accepted · order went to the kitchen", t.name));
+                        }}
+                        className={clsx("mb-1 flex w-full shrink-0 items-center justify-center gap-1 rounded-full bg-saffron font-semibold text-white hover:brightness-95", size <= 2 ? "h-6 text-[11px]" : "h-8 text-[13px]")}
+                      >
+                        <Check size={size <= 2 ? 12 : 14} /> {L("Accept")}
+                      </button>
+                    )}
+                    <div className={clsx("shrink-0 leading-tight text-muted", SIZES[size].info)}>
                       {cleanOn && t.cleaning ? (
                         <span className="flex items-center gap-1 font-semibold text-rose"><SprayCan size={12} /> <span className="truncate">{t.cleaning.toName ? L("Clean · {0}", t.cleaning.toName) : L("To clean")}</span></span>
                       ) : st === "free" && <span className="flex items-center gap-1"><Users size={12} /> {cap} {L("seats")}</span>}
@@ -186,7 +219,7 @@ export default function TablesPage() {
                         </>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
   };
   // tables grouped by their area (Indoor, Outdoor…), in the order the areas were made
