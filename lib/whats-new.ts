@@ -14,6 +14,30 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2026-12-14-tables",
+    date: "2026-12-14",
+    tag: "new",
+    title: { en: "Table cards show the order, dish numbers, cleaning on/off", mr: "Table card वर order, dish नंबर, cleaning on/off", hi: "Table card पर order, dish नंबर, cleaning on/off" },
+    points: {
+      en: [
+        "Table cards now show what the table ordered, one dish per line. When it doesn't all fit you see \"+3 more\". New QR orders get an Accept button right on the card.",
+        "Every dish has a number on the guest menu and in New order. Type the number and press Enter to add the dish fast.",
+        "Settings → \"Tables to clean\": turn it off if you don't want tables marked to clean after guests leave.",
+      ],
+      mr: [
+        "Table card वर आता त्या टेबलने काय order केलं ते दिसतं, एका ओळीत एक पदार्थ. सगळं बसत नसेल तर \"+3 अजून\" दिसतं. नवीन QR order आली की card वरच Accept बटण येतं.",
+        "Guest menu आणि New order मध्ये प्रत्येक पदार्थाला नंबर आहे. नंबर टाकून Enter दाबा, पदार्थ पटकन जोडला जातो.",
+        "Settings → \"Tables to clean\": guests गेल्यावर टेबल clean साठी mark व्हायला नको असेल तर हे बंद करा.",
+      ],
+      hi: [
+        "Table card पर अब उस टेबल ने क्या order किया वो दिखता है, एक लाइन में एक dish. सब न आए तो \"+3 और\" दिखता है. नया QR order आने पर card पर ही Accept बटन आता है.",
+        "Guest menu और New order में हर dish का नंबर है. नंबर टाइप करके Enter दबाएँ, dish जल्दी जुड़ जाती है.",
+        "Settings → \"Tables to clean\": guests जाने के बाद टेबल clean के लिए mark नहीं करनी हो तो इसे बंद करें.",
+      ],
+    },
+    href: "/app/tables",
+  },
+  {
     id: "2026-12-08-photos",
     date: "2026-12-08",
     tag: "better",
