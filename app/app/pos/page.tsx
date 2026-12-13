@@ -128,7 +128,7 @@ function PosScreen() {
   const [sentIds, setSentIds] = useState<string[]>([]); // takeaway/delivery orders sent but not paid yet
   const allOrders = useOrders();
   // "Add more" to a counter / takeaway / delivery order: the dishes go into that order (one bill)
-  const addInto = addToId ? allOrders.find((o) => o.id === addToId && o.type !== "dine-in" && o.status !== "paid" && o.status !== "cancelled" && !o.payClaim) : undefined;
+  const addInto = addToId ? allOrders.find((o) => o.id === addToId && o.type !== "dine-in" && o.status !== "paid" && o.status !== "cancelled" && !o.payClaim && !o.payPreference) : undefined;
   useEffect(() => {
     if (!addInto) return;
     setType(addInto.type);

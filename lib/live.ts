@@ -428,7 +428,7 @@ export const orderActions = {
   staffAddOn(id: string, lines: OrderLine[]): boolean {
     const o = orderStore.get().find((x) => x.id === id);
     if (!o || !lines.length) return false;
-    if (o.status === "paid" || o.status === "cancelled" || o.payClaim) return false;
+    if (o.status === "paid" || o.status === "cancelled" || o.payClaim || o.payPreference) return false; // bill asked for / paying online: a new order instead
     const round = 1 + Math.max(1, ...o.lines.map((l) => l.round ?? 1));
     const out = o.status === "ready" || o.status === "served";
     const at = new Date().toISOString();

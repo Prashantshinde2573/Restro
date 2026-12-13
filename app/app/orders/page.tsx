@@ -280,7 +280,7 @@ export default function OrdersPage() {
                   : <>{L("Guest asked for the bill and wants to pay by")} <b>{methodLabel[sel.payPreference]}</b>.</>}
               </div>
             )}
-            {sel.status !== "paid" && sel.status !== "cancelled" && !sel.payClaim && (sel.type !== "dine-in" || sel.tableName) && (
+            {sel.status !== "paid" && sel.status !== "cancelled" && !sel.payClaim && !(sel.type !== "dine-in" && sel.payPreference) && (sel.type !== "dine-in" || sel.tableName) && (
               <Link
                 href={sel.type === "dine-in"
                   ? `/app/pos?table=${encodeURIComponent(sel.tableName!)}${sel.partyId ? `&party=${sel.partyId}` : ""}&back=${encodeURIComponent("/app/orders")}`
