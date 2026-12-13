@@ -4,7 +4,7 @@
 // the guest QR page all read the same live state).
 import { createStore } from "./store";
 import { useMemo } from "react";
-import { logActivity, useCurrentOutlet, useOrders } from "./live";
+import { cleaningOn, logActivity, useCurrentOutlet, useOrders } from "./live";
 import { orderTotal } from "./format";
 import type { Order, Party, Table, TableCleaning, TableStatus } from "./types";
 
@@ -184,14 +184,14 @@ export const tableActions = {
       logActivity("table", `${t!.name}${t!.parties.length > 1 ? ` · party ${partyId}` : ""} is free${t!.parties.length > 1 ? "d" : ""}${why ? ` · ${why}` : ""}`, t!.outletId);
     patch(tableId, (x) => {
       const parties = x.parties.filter((p) => p.id !== partyId);
-      const cleaning = left && opts.paid ? (x.cleaning ?? { since: new Date().toISOString() }) : x.cleaning;
+      const cleaning = left && opts.paid && cleaningOn(x.outletId) ? (x.cleaning ?? { since: new Date().toISOString() }) : x.cleaning;
       return { ...x, parties, cleaning, visitId: parties.length ? x.visitId : `${x.id}-${Date.now().toString(36)}` };
     });
   },
   /** Staff: this table needs cleaning (anyone free can do it). */
   needsCleaning(tableId: string) {
     const t = all().find((x) => x.id === tableId);
-    if (!t || t.cleaning) return;
+    if (!t || t.cleaning || !cleaningOn(t.outletId)) return;
     patch(tableId, (x) => ({ ...x, cleaning: { since: new Date().toISOString() } }));
     logActivity("table", `${t.name} needs cleaning`, t.outletId);
   },

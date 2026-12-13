@@ -259,7 +259,7 @@ export default function MenuPage() {
       </Page>
 
       {selecting && (
-        <div className="fixed inset-x-3 bottom-[76px] z-30 lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[560px] lg:-translate-x-1/2 lg:pl-[120px]">
+        <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[560px] lg:-translate-x-1/2 lg:pl-[120px]">
           <div className="flex items-center gap-2 rounded-[18px] bg-ink px-3 py-2.5 text-white shadow-float">
             <button aria-label={L("Stop selecting")} onClick={stopSelecting} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/10"><X size={18} /></button>
             <span className="min-w-0 flex-1 text-[14.5px] font-semibold tnum">{L("{0} selected", picked.size)}</span>

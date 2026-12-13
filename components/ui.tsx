@@ -35,7 +35,7 @@ export function PageHeader({
 }
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={clsx("px-4 pb-28 lg:px-10 lg:pb-12", className)}>{children}</div>;
+  return <div className={clsx("px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:px-10 lg:pb-12", className)}>{children}</div>;
 }
 
 /* ---------- Grouped surfaces (inset list) ---------- */
@@ -463,7 +463,7 @@ export function Sheet({
             <X size={16} />
           </IconButton>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1.5">{children}</div>
+        <div className={clsx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1.5", footer ? "pb-5" : "pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]")}>{children}</div>
         {footer && <div className="pb-safe shrink-0 rounded-b-[inherit] border-t border-line bg-canvas px-5 pt-3 [--safe-pb:16px] lg:[--safe-pb:20px]">{footer}</div>}
       </div>
     </div>,

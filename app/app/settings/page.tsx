@@ -307,6 +307,13 @@ export default function SettingsPage() {
               </div>
               <Toggle checked={!!draft.payAtCounter} onChange={(v) => saveNow({ payAtCounter: v }, v ? L("Guests now pay at the counter") : L("Guests can pay from their phone again"))} label={L("Guests pay at the counter")} />
             </div>
+            <div className="flex items-center justify-between gap-4 rounded-group bg-surface px-4 py-3">
+              <div>
+                <div className="text-[15px]">{L("Tables to clean")}</div>
+                <div className="text-[12.5px] text-muted">{draft.tableCleaning !== false ? L("On · a table is marked to clean when guests pay and leave") : L("Off · no cleaning list or alerts")}</div>
+              </div>
+              <Toggle checked={draft.tableCleaning !== false} onChange={(v) => saveNow({ tableCleaning: v }, v ? L("Tables to clean is on") : L("Tables to clean is off"))} label={L("Tables to clean")} />
+            </div>
             {(draft.businessType === "cafe" || draft.mixed) && (
               <div className="overflow-hidden rounded-group bg-surface">
                 <div className="flex items-center justify-between gap-4 px-4 py-3">

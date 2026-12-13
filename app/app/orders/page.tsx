@@ -3,7 +3,8 @@
 import { L, dateLocale } from "@/lib/i18n";
 import clsx from "clsx";
 import { ClaimCheck } from "@/components/claim-check";
-import { Check, History, PenLine, Phone, Printer, RotateCcw, XCircle } from "lucide-react";
+import { Check, History, PenLine, Phone, Plus, Printer, RotateCcw, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button, Chips, Page, PageHeader, Pill, Sheet, DietMark } from "@/components/ui";
 import { StatusPill, channelLabel } from "@/components/channel";
@@ -278,6 +279,16 @@ export default function OrdersPage() {
                     : L("The guest started an online payment but didn't finish it. Collect the money before you accept, or cancel the order.")
                   : <>{L("Guest asked for the bill and wants to pay by")} <b>{methodLabel[sel.payPreference]}</b>.</>}
               </div>
+            )}
+            {sel.status !== "paid" && sel.status !== "cancelled" && !sel.payClaim && (sel.type !== "dine-in" || sel.tableName) && (
+              <Link
+                href={sel.type === "dine-in"
+                  ? `/app/pos?table=${encodeURIComponent(sel.tableName!)}${sel.partyId ? `&party=${sel.partyId}` : ""}&back=${encodeURIComponent("/app/orders")}`
+                  : `/app/pos?addTo=${sel.id}&back=${encodeURIComponent("/app/orders")}`}
+                className="flex h-11 items-center justify-center gap-1.5 rounded-ctl bg-jade-soft text-[14.5px] font-semibold text-jade-deep"
+              >
+                <Plus size={17} /> {L("Add more to this order")}
+              </Link>
             )}
             <div className="overflow-hidden rounded-group bg-surface">
               {sel.lines.map((l, i) => {

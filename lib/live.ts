@@ -24,6 +24,8 @@ export const useAccount = () => accountStore.use();
 
 const outletStore = createStore<Outlet[]>([], "outlets", { kind: "collection", coll: "outlets", guest: "read" });
 export const useOutlets = () => outletStore.use();
+/** Is "Tables to clean" on for this outlet? (on unless the owner turned it off) */
+export const cleaningOn = (outletId?: string) => outletStore.get().find((o) => o.id === outletId)?.tableCleaning !== false;
 export const outletActions = {
   add(o: Omit<Outlet, "id">): Outlet {
     const base = o.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "outlet";
@@ -205,7 +207,7 @@ export function useSettings(): OutletSettings {
   return {
     name: a.name, logo: a.logo || "", businessType: o.businessType, mixed: isMixed(o), upi: o.upi, payFirst: o.payFirst,
     address: o.address ?? "", phone: o.phone ?? "", gstin: o.gstin ?? "", fssai: o.fssai ?? "", hours: o.hours ?? "", billFooter: o.billFooter ?? "", googleReview: o.googleReview ?? "", acceptCard: o.acceptCard ?? true,
-    orderFrom: o.orderFrom ?? "", orderTo: o.orderTo ?? "", ordersPaused: !!o.ordersPaused, selfService: !!o.selfService, payAtCounter: !!o.payAtCounter, gstRate: o.gstRate ?? 0.05,
+    orderFrom: o.orderFrom ?? "", orderTo: o.orderTo ?? "", ordersPaused: !!o.ordersPaused, selfService: !!o.selfService, payAtCounter: !!o.payAtCounter, gstRate: o.gstRate ?? 0.05, tableCleaning: o.tableCleaning !== false,
     stamps: stampProgramOf(o, outlets),
   };
 }
@@ -216,7 +218,7 @@ export const settingsActions = {
     const id = currentOutletId();
     if (!id) return;
     if (Object.keys(rest).length) outletActions.update(id, rest);
-    const names: Record<string, string> = { upi: "UPI ID", gstRate: "GST rate", ordersPaused: "QR ordering pause", selfService: "self-service", payAtCounter: "pay at the counter", orderFrom: "QR ordering hours", orderTo: "QR ordering hours", payFirst: "pay first", businessType: "outlet type", mixed: "outlet type", acceptCard: "card payments", stamps: "stamp card", billFooter: "bill footer", googleReview: "Google review link", address: "address", phone: "phone", gstin: "GSTIN", fssai: "FSSAI", hours: "hours" };
+    const names: Record<string, string> = { upi: "UPI ID", gstRate: "GST rate", ordersPaused: "QR ordering pause", selfService: "self-service", payAtCounter: "pay at the counter", orderFrom: "QR ordering hours", orderTo: "QR ordering hours", payFirst: "pay first", businessType: "outlet type", mixed: "outlet type", acceptCard: "card payments", tableCleaning: "tables to clean", stamps: "stamp card", billFooter: "bill footer", googleReview: "Google review link", address: "address", phone: "phone", gstin: "GSTIN", fssai: "FSSAI", hours: "hours" };
     const what = [...new Set(Object.keys(rest).map((k) => names[k] ?? k))];
     if (what.length) logActivity("settings", `Changed settings: ${what.join(", ")}${rest.gstRate !== undefined ? ` (GST ${Math.round(rest.gstRate * 100)}%)` : ""}${rest.ordersPaused !== undefined ? (rest.ordersPaused ? " (paused)" : " (back on)") : ""}`, id);
   },
@@ -416,6 +418,26 @@ export const orderActions = {
       status: out ? "accepted" : x.status,
       lines: [...x.lines.map((l) => (out ? { ...l, done: true } : l)), ...lines.map((l) => ({ ...l, round, addOn: true, addedAt: at }))],
     }));
+    return true;
+  },
+  /**
+   * Staff add more dishes to an order already taken (counter, takeaway, delivery): one order, one bill.
+   * The new dishes go to the kitchen as an add-on round, like a guest's "order more". False when the
+   * order can't take more (paid, cancelled, payment on its way): then New order makes a new one.
+   */
+  staffAddOn(id: string, lines: OrderLine[]): boolean {
+    const o = orderStore.get().find((x) => x.id === id);
+    if (!o || !lines.length) return false;
+    if (o.status === "paid" || o.status === "cancelled" || o.payClaim) return false;
+    const round = 1 + Math.max(1, ...o.lines.map((l) => l.round ?? 1));
+    const out = o.status === "ready" || o.status === "served";
+    const at = new Date().toISOString();
+    patchOrder(id, (x) => ({
+      ...x,
+      status: out ? "accepted" : x.status,
+      lines: [...x.lines.map((l) => (out ? { ...l, done: true } : l)), ...lines.map((l) => ({ ...l, round, addOn: true, addedAt: at }))],
+    }));
+    logActivity("order", `Added ${lines.reduce((s, l) => s + l.qty, 0)} items to order #${o.number || "new"} · ${where(o)}`, o.outletId);
     return true;
   },
   /**
@@ -1030,6 +1052,24 @@ export function useCategories() {
 }
 /** Every outlet's categories. */
 export const useAllCategories = () => catStore.use();
+
+/**
+ * Dish numbers (1, 2, 3 …) in menu order: categories in their order, dishes in theirs, then dishes with
+ * no category. Guests see them on the menu; staff type one in New order to add the dish fast.
+ * Counted over the outlet's whole menu (sold-out dishes keep their number), so both sides match.
+ */
+export function dishNumbers(menu: Pick<MenuItem, "id" | "categoryId">[], cats: Pick<Category, "id">[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let n = 0;
+  for (const c of cats) for (const m of menu) if (m.categoryId === c.id) out.set(m.id, ++n);
+  for (const m of menu) if (!out.has(m.id)) out.set(m.id, ++n);
+  return out;
+}
+export function useDishNumbers() {
+  const menu = useMenu();
+  const cats = useCategories();
+  return useMemo(() => dishNumbers(menu, cats), [menu, cats]);
+}
 export const categoryActions = {
   add(name: string, icon?: string): Category {
     const base = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cat";

@@ -228,7 +228,7 @@ export function WaiterCallBar() {
   const more = calls.filter((x) => x.status === "open").length - (open ? 1 : 0);
   return (
     <>
-      <div className="fixed inset-x-3 bottom-[88px] z-40 mx-auto flex max-w-md animate-pop items-center gap-2 rounded-[18px] bg-ink py-2.5 pl-4 pr-2 text-canvas shadow-float lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
+      <div className="fixed inset-x-3 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md animate-pop items-center gap-2 rounded-[18px] bg-ink py-2.5 pl-4 pr-2 text-canvas shadow-float lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
         <BellRing size={18} className={clsx("shrink-0", open ? "animate-pulse text-saffron" : "text-jade")} />
         <span className="min-w-0 flex-1 text-[13.5px] leading-tight">
           <b>{where}</b> {open ? (isBillCall(c) ? L("wants the bill") : L("is calling")) : L("· you're going")}
