@@ -1128,6 +1128,7 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Staff attendance and salary": ["स्टाफ हजेरी आणि पगार", "स्टाफ हाज़िरी और वेतन"],
   "Staff attendance and salary (approve days, pay)": ["स्टाफ हजेरी आणि पगार (दिवस मंजूर करा, पगार द्या)", "स्टाफ हाज़िरी और वेतन (दिन मंज़ूर करें, वेतन दें)"],
   "Members": ["सदस्य", "सदस्य"],
+  "+{0} more": ["+{0} अजून", "+{0} और"],
   "{0} accepted · order went to the kitchen": ["{0} स्वीकारले · ऑर्डर किचनला गेली", "{0} स्वीकार किया · ऑर्डर किचन में गया"],
   "Added {0} items to #{1}": ["#{1} मध्ये {0} पदार्थ जोडले", "#{1} में {0} आइटम जोड़े"],
   "Add more to this order": ["या ऑर्डरमध्ये अजून जोडा", "इस ऑर्डर में और जोड़ें"],

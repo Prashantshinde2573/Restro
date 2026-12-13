@@ -6,7 +6,7 @@ import { useCloud } from "@/lib/cloud";
 import clsx from "clsx";
 import Link from "next/link";
 import { Check, Clock, LayoutGrid, Link2, LogOut, Merge, Minus, Plus, Printer, QrCode, ReceiptText, Settings2, Smartphone, SprayCan, Unlink, Users, UserPlus, ZoomIn } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Empty, Hint, Page, PageHeader, Pill, Segmented, Sheet } from "@/components/ui";
 import { ScanQr } from "@/components/qr";
 import dynamic from "next/dynamic";
@@ -37,6 +37,41 @@ function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChan
       <button aria-label={L("Fewer guests")} onClick={() => onChange(Math.max(min, value - 1))} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface"><Minus size={16} /></button>
       <span className="w-8 text-center text-[17px] font-semibold tnum">{value}</span>
       <button aria-label={L("More guests")} onClick={() => onChange(Math.min(max, value + 1))} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface"><Plus size={16} /></button>
+    </div>
+  );
+}
+
+/**
+ * The dishes on a table card, one per line. As many as fit the card at its current size;
+ * when some don't fit, the last line says "+N more". Re-measures when the card is resized.
+ */
+function DishLines({ lines, className }: { lines: { qty: number; name: string }[]; className: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(lines.length);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const row = el.firstElementChild as HTMLElement | null;
+      const h = row?.offsetHeight || 1;
+      const rows = Math.max(1, Math.floor(el.clientHeight / h));
+      setFit(lines.length <= rows ? lines.length : Math.max(0, rows - 1));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [lines.length]);
+  const more = lines.length - fit;
+  return (
+    <div ref={box} className={clsx("my-1 min-h-0 flex-1 overflow-hidden leading-snug text-ink/80", className)}>
+      {lines.slice(0, Math.max(fit, 1)).map((l, i) => (
+        <div key={i} className="flex min-w-0 gap-1">
+          <span className="shrink-0 font-semibold tnum">{l.qty}×</span>
+          <span className="min-w-0 truncate">{l.name}</span>
+        </div>
+      ))}
+      {more > 0 && fit > 0 && <div className="font-semibold text-muted">{L("+{0} more", more)}</div>}
     </div>
   );
 }
@@ -184,14 +219,7 @@ export default function TablesPage() {
                       )}
                     </div>
                     {onTable.length > 0 && size >= 2 && (
-                      <div className={clsx("my-1 min-h-0 flex-1 overflow-hidden leading-snug text-ink/80", SIZES[size].info)}>
-                        {onTable.map((l, i) => (
-                          <div key={i} className="flex min-w-0 gap-1">
-                            <span className="shrink-0 font-semibold tnum">{l.qty}×</span>
-                            <span className="min-w-0 truncate">{l.name}</span>
-                          </div>
-                        ))}
-                      </div>
+                      <DishLines lines={onTable} className={SIZES[size].info} />
                     )}
                     {pendingParties.length > 0 && (
                       <button
