@@ -54,7 +54,7 @@ export function billSlip(r: ReceiptData, d: SlipBuilder) {
     d.rule();
     d.text(`Scan to pay ₹${money(due)}`, { size: 22, bold: true, align: "center" });
     d.qr(upiUri({ upi: s.upi, payee: s.name || r.outletName, amount: due }), 0.6);
-    d.text(`${s.upi} · any UPI app`, { size: 15, align: "center" });
+    d.text("Any UPI app · amount fills in", { size: 15, align: "center" }); // not the UPI ID itself (owner's choice, 16 Dec 2026)
   }
   d.gap(6).text(s.billFooter || "Thank you! Please visit again.", { size: 19, bold: true, align: "center" });
   d.text("Computer generated bill · Restropi", { size: 14, align: "center" });
