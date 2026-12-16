@@ -269,6 +269,13 @@ export default function SettingsPage() {
               </div>
               <Toggle checked={draft.acceptCard ?? true} onChange={(v) => setDraft({ ...draft, acceptCard: v })} label={L("Card machine")} />
             </div>
+            <div className="flex items-center justify-between gap-4 rounded-group bg-surface px-4 py-3">
+              <div>
+                <div className="text-[15px]">{L("UPI QR on printed bills")}</div>
+                <div className="text-[12.5px] text-muted">{L("An unpaid printed bill shows \"Scan to pay\", the QR and your UPI ID. Turn off to leave them out.")}</div>
+              </div>
+              <Toggle checked={draft.billUpiQr !== false} onChange={(v) => setDraft({ ...draft, billUpiQr: v })} label={L("UPI QR on printed bills")} />
+            </div>
             {owner && cloud.rid && outlet.id && account.allowGateway && <OnlinePayments outletId={outlet.id} outletName={outlet.name} />}
           </div>
         )}

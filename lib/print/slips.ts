@@ -50,7 +50,7 @@ export function billSlip(r: ReceiptData, d: SlipBuilder) {
   d.text(rupeesInWords(r.totals.total), { size: 15 });
   if (r.payments.length) d.gap(4).text(`PAID  ${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}`, { size: 19, bold: true, invert: true });
   const due = dueOf(r);
-  if (due > 0 && s.upi) {
+  if (due > 0 && s.upi && s.billUpiQr !== false) {
     d.rule();
     d.text(`Scan to pay ₹${money(due)}`, { size: 22, bold: true, align: "center" });
     d.qr(upiUri({ upi: s.upi, payee: s.name || r.outletName, amount: due }), 0.6);

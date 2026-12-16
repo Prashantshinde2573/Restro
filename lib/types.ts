@@ -43,6 +43,7 @@ export interface Outlet {
   /** GST on bills: 0.05 (default), 0 when not registered, 0.12 or 0.18. */
   gstRate?: number;
   billFooter?: string; // message at the bottom of the bill
+  billUpiQr?: boolean; // "Scan to pay" UPI QR + UPI ID on an unpaid printed bill. Empty = on.
   /** the outlet's Google review link (Business Profile → Ask for reviews): happy guests post their own review there */
   googleReview?: string;
   acceptCard?: boolean; // card machine at the counter
@@ -96,6 +97,7 @@ export interface OutletSettings {
   payAtCounter?: boolean;
   gstRate?: number;
   billFooter?: string; // printed at the bottom of the bill
+  billUpiQr?: boolean; // UPI QR + UPI ID on an unpaid printed bill (off = not printed)
   googleReview?: string;
   acceptCard?: boolean;
   tableCleaning?: boolean;

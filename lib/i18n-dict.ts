@@ -1128,6 +1128,8 @@ export const DICT: Record<string, readonly [string, string]> = {
   "Staff attendance and salary": ["स्टाफ हजेरी आणि पगार", "स्टाफ हाज़िरी और वेतन"],
   "Staff attendance and salary (approve days, pay)": ["स्टाफ हजेरी आणि पगार (दिवस मंजूर करा, पगार द्या)", "स्टाफ हाज़िरी और वेतन (दिन मंज़ूर करें, वेतन दें)"],
   "Members": ["सदस्य", "सदस्य"],
+  "UPI QR on printed bills": ["छापलेल्या bill वर UPI QR", "छपे bill पर UPI QR"],
+  "An unpaid printed bill shows \"Scan to pay\", the QR and your UPI ID. Turn off to leave them out.": ["न भरलेल्या छापलेल्या bill वर \"Scan to pay\", QR आणि तुमचा UPI ID येतो. बंद केलं की ते छापले जात नाहीत.", "बिना भुगतान वाले छपे bill पर \"Scan to pay\", QR और आपका UPI ID आता है. बंद करने पर ये नहीं छपते."],
   "Paid · food ready": ["पैसे मिळाले · जेवण तयार", "पैसे मिले · खाना तैयार"],
   "Paid · food in the kitchen": ["पैसे मिळाले · जेवण किचनमध्ये", "पैसे मिले · खाना किचन में"],
   "+{0} more": ["+{0} अजून", "+{0} और"],
