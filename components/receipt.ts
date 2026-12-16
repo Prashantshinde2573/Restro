@@ -132,7 +132,7 @@ export function printReceipt(input: ReceiptData) {
     </table>
     <div class=xs>${esc(rupeesInWords(r.totals.total))}</div>
     ${r.payments.length ? `<div class=paid><b>PAID</b> &nbsp;${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}</div>` : ""}
-    ${dueOf(r) > 0 && s.upi && s.billUpiQr !== false ? `<div class="center pay"><div class=sm><b>Scan to pay ₹${money(dueOf(r))}</b></div>${payQrSvg(s.upi, s.name || r.outletName, dueOf(r))}<div class=xs>${esc(s.upi)} · any UPI app · amount fills in</div></div>` : ""}
+    ${dueOf(r) > 0 && s.upi ? `<div class="center pay"><div class=sm><b>Scan to pay ₹${money(dueOf(r))}</b></div>${payQrSvg(s.upi, s.name || r.outletName, dueOf(r))}<div class=xs>${esc(s.upi)} · any UPI app · amount fills in</div></div>` : ""}
     <div class="center foot">${esc(s.billFooter || "Thank you! Please visit again.")}</div>
     <div class="center xs" style="margin-top:4px">Computer generated bill · Restropi</div>
     <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script>
