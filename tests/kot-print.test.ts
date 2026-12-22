@@ -100,7 +100,7 @@ describe("printed in English, plain text", () => {
     expect(lines.every((l) => l.length <= 34)).toBe(true); // 32 + spaces of an inverted line
     expect(lines.join("\n")).toContain("Butter Naan");
     expect(lines.join("\n")).toMatch(/Masala Dosa/);
-    expect(lines.join("\n")).toContain("Scan to pay Rs.546.00");
+    expect(lines.join("\n")).toContain("Scan & pay Rs.546.00 by UPI");
   });
   it("a KOT on 80 mm", () => {
     const t = new TextSlip(80);
