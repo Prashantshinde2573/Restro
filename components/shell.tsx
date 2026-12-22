@@ -212,6 +212,8 @@ function OutletSwitcher({ compact }: { compact?: boolean }) {
     calls.some((c) => c.outletId === oid && c.status === "open");
   const elsewhere = outlets.some((o) => o.id !== current.id && waitingIn(o.id));
   const initials = account.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const [logoBad, setLogoBad] = useState(false);
+  const showLogo = !!account.logo && !logoBad;
   return (
     <>
       {compact ? (
@@ -230,8 +232,14 @@ function OutletSwitcher({ compact }: { compact?: boolean }) {
         </button>
       ) : (
       <button onClick={() => setOpen(true)} disabled={outlets.length < 2 && !isOwner(me)} className="flex w-full items-center gap-3 rounded-ctl px-2 py-2 text-left hover:bg-surface/60 disabled:hover:bg-transparent">
-        <span className="relative flex h-9 w-9 items-center justify-center rounded-[10px] bg-ink text-[13px] font-bold text-canvas">
-          {initials}
+        <span className={clsx("relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[13px] font-bold", showLogo ? "bg-white ring-1 ring-line" : "bg-ink text-canvas")}>
+          {showLogo ? (
+            // the brand's logo, set by the Restropi team; the initials if there's none or it doesn't load
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={account.logo} alt="" className="h-full w-full rounded-[10px] object-contain p-0.5" onError={() => setLogoBad(true)} />
+          ) : (
+            initials
+          )}
           {elsewhere && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-saffron ring-2 ring-canvas" aria-label={L("Something waiting in another outlet")} />}
         </span>
         <span className="min-w-0 flex-1">
