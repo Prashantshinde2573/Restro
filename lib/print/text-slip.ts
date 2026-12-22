@@ -105,14 +105,15 @@ export class TextSlip {
     this.reset();
     return this;
   }
-  item(name: string, qty: string, amt: string, o: TextOpt = {}) {
+  item(name: string, qty: string, rate: string, amt: string, o: TextOpt = {}) {
+    // 58 mm (32): name 13 | qty 3 | rate 7 | amount 9 · 80 mm (48): name 24 | qty 4 | rate 9 | amount 11
     const width = this.mode({ ...o, size: Math.min(o.size ?? 20, 22) });
-    const aw = this.cols >= 48 ? 11 : 9;
-    const qw = 4;
-    const nw = width - aw - qw;
+    const wide = this.cols >= 48;
+    const qw = wide ? 4 : 3, rw = wide ? 9 : 7, aw = wide ? 11 : 9;
+    const nw = width - qw - rw - aw;
     const lines = this.wrap(english(name), nw);
     lines.forEach((x, i) => {
-      this.str(i === 0 ? x.padEnd(nw) + english(qty).padStart(qw) + english(amt).padStart(aw) : x);
+      this.str(i === 0 ? x.padEnd(nw) + english(qty).padStart(qw) + english(rate).padStart(rw) + english(amt).padStart(aw) : x);
       this.raw(0x0a);
     });
     this.reset();
@@ -137,13 +138,12 @@ export class TextSlip {
     this.raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, dot); // dot size
     this.raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31); // error correction M
     this.raw(0x1d, 0x28, 0x6b, n & 0xff, n >> 8, 0x31, 0x50, 0x30, ...bytes); // store
-    this.raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30); // print
-    this.raw(0x0a);
+    this.raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30); // print (moves the paper on by itself: no blank line after)
     this.reset();
     return this;
   }
   bytes(opts: { cut?: boolean } = {}) {
-    const end = [0x1b, 0x64, 4];
+    const end = [0x1b, 0x64, 3]; // just enough to tear past the cutter
     if (opts.cut !== false) end.push(0x1d, 0x56, 0x42, 0x00);
     return Uint8Array.from([...this.out, ...end]);
   }

@@ -1,6 +1,5 @@
 // What goes on paper: the bill (same content as the printed receipt) and the kitchen ticket (KOT).
 import { gstRate, halfGstLabel } from "@/lib/format";
-import { rupeesInWords } from "@/components/invoice-pdf";
 import { dueOf, methodName, money, offLines, title, whenText, type ReceiptData } from "@/components/receipt";
 import { upiUri } from "@/components/upi";
 import type { TextOpt } from "./text-slip";
@@ -9,55 +8,56 @@ import type { TextOpt } from "./text-slip";
 export interface SlipBuilder {
   text(s: string, o?: TextOpt): SlipBuilder;
   row(l: string, r: string, o?: TextOpt): SlipBuilder;
-  item(name: string, qty: string, amt: string, o?: TextOpt): SlipBuilder;
+  /** a dish line: name (wraps in its column) | qty | rate | amount */
+  item(name: string, qty: string, rate: string, amt: string, o?: TextOpt): SlipBuilder;
   rule(dashed?: boolean, thick?: boolean): SlipBuilder;
   gap(h?: number): SlipBuilder;
   qr(data: string, size?: number): SlipBuilder;
 }
 
 export function billSlip(r: ReceiptData, d: SlipBuilder) {
+  // Laid out like a till receipt: one line per fact, columns for the dishes, no wasted paper.
   const s = r.settings;
   const items = r.lines.reduce((a, l) => a + l.qty, 0);
-  d.text(s.name || r.outletName, { size: 30, bold: true, align: "center" });
-  if (r.outletName && s.name && r.outletName !== s.name) d.text(r.outletName, { size: 19, align: "center" });
+  const when = r.when ?? new Date();
+  // big letters (double width) only when the name fits one line of them, else tall letters
+  const name = s.name || r.outletName;
+  d.text(name, { size: name.length <= 16 ? 28 : 24, bold: true, align: "center" });
+  if (r.outletName && s.name && r.outletName !== s.name) d.text(r.outletName, { size: 18, align: "center" });
   if (s.address) d.text(s.address, { size: 17, align: "center" });
   if (s.phone) d.text(`Ph: ${s.phone}`, { size: 17, align: "center" });
   if (s.gstin) d.text(`GSTIN: ${s.gstin}`, { size: 17, align: "center" });
-  if (s.fssai) d.text(`FSSAI Lic. No: ${s.fssai}`, { size: 17, align: "center" });
-  d.gap(4).text(title(), { size: 20, bold: true, align: "center" });
+  if (s.fssai) d.text(`FSSAI: ${s.fssai}`, { size: 17, align: "center" });
+  if (gstRate() > 0) d.text(title(), { size: 18, bold: true, align: "center" });
   d.rule();
-  d.row(`Bill No: ${r.billNo ?? "—"}`, r.label, { size: 19 });
-  d.row(whenText(r.when ?? new Date()), r.by ? `By: ${r.by}` : "", { size: 18 });
-  if (r.customer) d.text(`Guest: ${r.customer}`, { size: 18 });
+  d.row(`Bill: ${r.billNo ?? "—"}`, `${when.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" })} ${when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).replace(" ", "")}`, { size: 18 });
+  d.row(r.label + (r.customer ? ` · ${r.customer}` : ""), r.by ? `By: ${r.by}` : "", { size: 18 });
   d.rule();
-  d.item("Item", "Qty", "Amount", { size: 17, bold: true });
-  d.rule(false);
-  for (const l of r.lines) {
-    d.item(l.name, String(l.qty), money(l.qty * l.price), { size: 20 });
-    if (l.qty > 1) d.text(`  @ ${money(l.price)}`, { size: 16 });
+  d.item("Item", "Qty", "Rate", "Amt", { size: 18, bold: true });
+  d.rule();
+  for (const l of r.lines) d.item(l.name, String(l.qty), money(l.price), money(l.qty * l.price), { size: 18 });
+  d.rule();
+  d.row(`Subtotal (${items} ${items === 1 ? "item" : "items"})`, money(r.totals.subtotal), { size: 18 });
+  for (const x of offLines(r)) d.row(x.label, `-${money(x.amount)}`, { size: 18 });
+  if (r.totals.discount) d.row("Taxable value", money(r.totals.subtotal - r.totals.discount), { size: 18 });
+  if (r.totals.cgst || r.totals.sgst) {
+    d.row(`CGST @ ${halfGstLabel()}`, money(r.totals.cgst), { size: 18 });
+    d.row(`SGST @ ${halfGstLabel()}`, money(r.totals.sgst), { size: 18 });
   }
+  if (Math.abs(r.totals.roundOff) >= 0.01) d.row("Round off", money(r.totals.roundOff), { size: 18 });
   d.rule();
-  d.row(`Items: ${items}   Subtotal`, money(r.totals.subtotal), { size: 19 });
-  for (const x of offLines(r)) d.row(x.label, `-${money(x.amount)}`, { size: 19 });
-  if (r.totals.discount) d.row("Taxable value", money(r.totals.subtotal - r.totals.discount), { size: 19 });
-  if (gstRate() > 0) {
-    d.row(`CGST @ ${halfGstLabel()}`, money(r.totals.cgst), { size: 19 });
-    d.row(`SGST @ ${halfGstLabel()}`, money(r.totals.sgst), { size: 19 });
-  }
-  if (Math.abs(r.totals.roundOff) >= 0.01) d.row("Round off", money(r.totals.roundOff), { size: 19 });
-  d.rule(false, true);
-  d.row("TOTAL", `₹${money(r.totals.total)}`, { size: 28, bold: true });
-  d.text(rupeesInWords(r.totals.total), { size: 15 });
-  if (r.payments.length) d.gap(4).text(`PAID  ${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}`, { size: 19, bold: true, invert: true });
+  const tot = `₹${money(r.totals.total)}`;
+  d.row("TOTAL", tot, { size: tot.length + 8 <= 16 ? 28 : 24, bold: true });
+  if (r.payments.length) d.text(`PAID  ${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}`, { size: 18, bold: true, invert: true });
   const due = dueOf(r);
   if (due > 0 && s.upi) {
     d.rule();
-    d.text(`Scan to pay ₹${money(due)}`, { size: 22, bold: true, align: "center" });
-    d.qr(upiUri({ upi: s.upi, payee: s.name || r.outletName, amount: due }), 0.6);
-    d.text("Any UPI app · amount fills in", { size: 15, align: "center" }); // not the UPI ID itself (owner's choice, 16 Dec 2026)
+    d.text(`Scan & pay ₹${money(due)} by UPI`, { size: 17, bold: true, align: "center" }); // not the UPI ID itself (owner's choice, 16 Dec 2026)
+    d.qr(upiUri({ upi: s.upi, payee: s.name || r.outletName, amount: due }), 0.45);
   }
-  d.gap(6).text(s.billFooter || "Thank you! Please visit again.", { size: 19, bold: true, align: "center" });
-  d.text("Computer generated bill · Restropi", { size: 14, align: "center" });
+  d.rule();
+  d.text(s.billFooter || "Thank you! Please visit again.", { size: 18, bold: true, align: "center" });
+  d.text("Powered by Restropi", { size: 14, align: "center" });
 }
 
 export type KotKind = "new" | "addon" | "cancel" | "reprint";

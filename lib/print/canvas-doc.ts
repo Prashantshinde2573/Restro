@@ -10,7 +10,7 @@ type TextOpt = { size?: number; bold?: boolean; align?: Align; invert?: boolean 
 type Op =
   | { k: "text"; s: string; o: TextOpt }
   | { k: "row"; l: string; r: string; o: TextOpt }
-  | { k: "item"; name: string; qty: string; amt: string; o: TextOpt }
+  | { k: "item"; name: string; qty: string; rate: string; amt: string; o: TextOpt }
   | { k: "rule"; dashed: boolean; thick?: boolean }
   | { k: "gap"; h: number }
   | { k: "qr"; data: string; size: number };
@@ -30,8 +30,8 @@ export class Slip {
     this.ops.push({ k: "row", l: english(l), r: english(r), o });
     return this;
   }
-  item(name: string, qty: string, amt: string, o: TextOpt = {}) {
-    this.ops.push({ k: "item", name: english(name), qty: english(qty), amt: english(amt), o });
+  item(name: string, qty: string, rate: string, amt: string, o: TextOpt = {}) {
+    this.ops.push({ k: "item", name: english(name), qty: english(qty), rate: english(rate), amt: english(amt), o });
     return this;
   }
   rule(dashed = true, thick = false) {
@@ -134,12 +134,13 @@ export class Slip {
           },
         });
       } else if (op.k === "item") {
-        // name (wraps) | qty | amount
+        // name (wraps) | qty | rate | amount
         measure.font = font(op.o);
-        const amtW = Math.max(measure.measureText(op.amt).width, measure.measureText("00000.00").width);
-        const qtyW = Math.max(measure.measureText(op.qty).width, measure.measureText("000").width);
+        const amtW = Math.max(measure.measureText(op.amt).width, measure.measureText("0000.00").width);
+        const rateW = Math.max(measure.measureText(op.rate).width, measure.measureText("000.00").width);
+        const qtyW = Math.max(measure.measureText(op.qty).width, measure.measureText("00").width);
         const gapW = this.px(8);
-        const nameW = W - 2 * pad - amtW - qtyW - 2 * gapW;
+        const nameW = W - 2 * pad - amtW - rateW - qtyW - 3 * gapW;
         const lines = wrap(op.name, op.o, Math.max(40, nameW));
         const h = lines.length * lh(op.o);
         draws.push({
@@ -153,6 +154,7 @@ export class Slip {
             g.textAlign = "center";
             g.fillText(op.qty, pad + nameW + gapW + qtyW / 2, y + this.px(2));
             g.textAlign = "right";
+            g.fillText(op.rate, pad + nameW + 2 * gapW + qtyW + rateW, y + this.px(2));
             g.fillText(op.amt, W - pad, y + this.px(2));
           },
         });
