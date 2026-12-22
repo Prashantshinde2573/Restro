@@ -143,7 +143,7 @@ export class TextSlip {
     return this;
   }
   bytes(opts: { cut?: boolean } = {}) {
-    const end = [0x1b, 0x64, 3]; // just enough to tear past the cutter
+    const end = [0x1b, 0x64, 2]; // just past the tear bar: no blank paper at the end
     if (opts.cut !== false) end.push(0x1d, 0x56, 0x42, 0x00);
     return Uint8Array.from([...this.out, ...end]);
   }

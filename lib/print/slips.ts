@@ -23,8 +23,7 @@ export function billSlip(r: ReceiptData, d: SlipBuilder) {
   // big letters (double width) only when the name fits one line of them, else tall letters
   const name = s.name || r.outletName;
   d.text(name, { size: name.length <= 16 ? 28 : 24, bold: true, align: "center" });
-  if (r.outletName && s.name && r.outletName !== s.name) d.text(r.outletName, { size: 18, align: "center" });
-  if (s.address) d.text(s.address, { size: 17, align: "center" });
+  // top: only the name, phone and GSTIN (owner's choice, 22 Dec 2026: no address); FSSAI stays when set, the law asks for it on bills
   if (s.phone) d.text(`Ph: ${s.phone}`, { size: 17, align: "center" });
   if (s.gstin) d.text(`GSTIN: ${s.gstin}`, { size: 17, align: "center" });
   if (s.fssai) d.text(`FSSAI: ${s.fssai}`, { size: 17, align: "center" });
@@ -47,7 +46,7 @@ export function billSlip(r: ReceiptData, d: SlipBuilder) {
   if (Math.abs(r.totals.roundOff) >= 0.01) d.row("Round off", money(r.totals.roundOff), { size: 18 });
   d.rule();
   const tot = `₹${money(r.totals.total)}`;
-  d.row("TOTAL", tot, { size: tot.length + 8 <= 16 ? 28 : 24, bold: true });
+  d.row("TOTAL", tot, { size: 20, bold: true });
   if (r.payments.length) d.text(`PAID  ${r.payments.map((p) => `${methodName(p.method)} ₹${money(p.amount)}`).join(" + ")}`, { size: 18, bold: true, invert: true });
   const due = dueOf(r);
   if (due > 0 && s.upi) {
