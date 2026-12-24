@@ -1,6 +1,7 @@
 // Product pictures for the website, drawn in HTML/CSS (sharp at any size,
 // no image downloads). They show Restropi's real screens in miniature.
 import clsx from "clsx";
+import { FESTIVE_RATIO, FESTIVE_TALL, festiveOn, festiveSrc } from "@/lib/festive-logo";
 import type { CSSProperties, ReactNode } from "react";
 
 /** The Restropi "R" mark on its own. */
@@ -9,7 +10,17 @@ export function Logo({ size = 22, className }: { size?: number; className?: stri
   return <img src="/brand/restropi-mark.png" alt="" aria-hidden width={Math.round(size * 0.976)} height={size} className={clsx("shrink-0 object-contain", className)} style={{ height: size, width: "auto" }} />;
 }
 /** Full logo. `light` = white letters, for dark backgrounds. Size it with a height class (h-7 …). */
-export function Brand({ className, light = false }: { className?: string; light?: boolean }) {
+export function Brand({ className, light = false, festive = false }: { className?: string; light?: boolean; festive?: boolean }) {
+  if (festive && festiveOn())
+    return (
+      // logo's own box keeps its size; the hat pokes out above it. Both colours cross-fade like the usual logo.
+      <span className={clsx("relative inline-block h-7 select-none", className)} style={{ aspectRatio: FESTIVE_RATIO }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={festiveSrc(false)} alt="Restropi" draggable={false} className={clsx("absolute bottom-0 left-0 max-w-none transition-opacity duration-300", light ? "opacity-0" : "opacity-100")} style={{ height: `${FESTIVE_TALL * 100}%`, width: "auto" }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={festiveSrc(true)} alt="" aria-hidden draggable={false} className={clsx("absolute bottom-0 left-0 max-w-none transition-opacity duration-300", light ? "opacity-100" : "opacity-0")} style={{ height: `${FESTIVE_TALL * 100}%`, width: "auto" }} />
+      </span>
+    );
   // both logos are always loaded and cross-fade, so the dark one never flashes on the video
   return (
     <span className={clsx("relative inline-block h-7 select-none", className)}>
