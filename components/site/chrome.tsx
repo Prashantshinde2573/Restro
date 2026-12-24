@@ -75,7 +75,7 @@ export function SiteNav({ onVideo = false }: { onVideo?: boolean }) {
         {/* the same size and layout on the hero and after scrolling: only the background changes */}
         <div className="flex items-center gap-2 py-3">
           <Link href="/" className="rounded-full px-2 py-1" aria-label="Restropi home">
-            <Brand light={light} className="h-[34px]" />
+            <Brand festive light={light} className="h-[34px]" />
           </Link>
           <nav className="mx-auto hidden items-center gap-1 whitespace-nowrap lg:flex" aria-label="Main">
             {links.map((l) => (
@@ -287,7 +287,7 @@ export function SiteFooter() {
         <div className="rounded-[24px] bg-white px-6 py-10 ring-1 ring-black/[.04] sm:rounded-[30px] sm:px-10 lg:px-14 lg:py-14">
           <div className="grid gap-10 lg:grid-cols-[1.1fr_1.6fr] lg:gap-16">
             <div>
-              <Brand className="h-9" />
+              <Brand festive className="h-9" />
               <Socials className="mt-5" />
               <p className="mt-7 text-[16px] font-semibold">Want a call from us?</p>
               <div className="mt-3 max-w-[440px]"><CallBack /></div>

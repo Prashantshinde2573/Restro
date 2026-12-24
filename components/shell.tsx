@@ -1,5 +1,6 @@
 "use client";
 
+import { FESTIVE_RATIO, FESTIVE_TALL, festiveOn, festiveSrc } from "@/lib/festive-logo";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -95,7 +96,15 @@ const tabs: NavItem[] = [
 const isActive = (path: string, href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
 
 /** Restropi logo for the app. `light` = white letters, for dark backgrounds. Size it with a height class. */
-export function Wordmark({ className, light = false }: { className?: string; light?: boolean }) {
+export function Wordmark({ className, light = false, festive = false }: { className?: string; light?: boolean; festive?: boolean }) {
+  if (festive && festiveOn())
+    return (
+      // logo's own box keeps its size; the hat pokes out above it
+      <span className={clsx("relative block h-7 select-none", className)} style={{ aspectRatio: FESTIVE_RATIO }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={festiveSrc(light)} alt={L("Restropi")} draggable={false} className="absolute bottom-0 left-0 max-w-none" style={{ height: `${FESTIVE_TALL * 100}%`, width: "auto" }} />
+      </span>
+    );
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -392,7 +401,7 @@ function Sidebar() {
         <>
           <div className="flex items-center justify-between pb-4 pl-2">
             <Link href="/app">
-              <Wordmark className="h-[26px]" />
+              <Wordmark festive className="h-[26px]" />
             </Link>
             <div className="flex items-center gap-1">
               <HelpButton />
@@ -732,7 +741,7 @@ function MobileTopBar() {
       {/* dark bar, edge to edge: logo on the left; outlet, alerts and you on the right */}
       <div className="flex h-[54px] items-center gap-2 pl-4 pr-2 text-white">
         <Link href="/app" aria-label={L("Restropi home")} className="mr-auto shrink-0">
-          <Wordmark light className="h-[26px]" />
+          <Wordmark light festive className="h-[26px]" />
         </Link>
         <OutletSwitcher compact />
         <NoticeBell dark />
