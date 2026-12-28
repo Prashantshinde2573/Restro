@@ -33,6 +33,18 @@ function Scallop({ className, color }: { className?: string; color: string }) {
   );
 }
 
+const SK_CSS = `
+:host, .sk-widget-root, .sk-widget-root > div, [class*="sk-container"], [class*="sk-wrapper"] { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.sk-widget-root { padding: 0 !important; }
+.sk-profile, .sk-profile__actions, .sk-follow-button { display: none !important; }
+.sk-layout-item, .sk-layout-item > *, .sk-layout-item img, .sk-layout-item video { border-radius: 24px !important; overflow: hidden !important; }
+.sk-layout-item { box-shadow: 0 18px 40px -22px rgba(20,40,30,.35) !important; }
+.sk-carousel-prev, .sk-carousel-next { width: 52px !important; height: 52px !important; border-radius: 999px !important; background: #fff !important; color: #14201b !important; box-shadow: 0 0 0 1px rgba(0,0,0,.08) !important; }
+.sk-carousel-prev:hover, .sk-carousel-next:hover { background: #E3F5EE !important; color: #0E7A5F !important; }
+.sk_branding { margin-top: 4px !important; padding: 0 !important; }
+.sk_branding a, .tutorial_link { font-size: 11px !important; color: rgba(20,32,27,.35) !important; text-decoration: none !important; }
+`;
+
 export function InstaFeed() {
   const row = useRef<HTMLDivElement>(null);
   // live posts come from the SociableKit widget; until it draws (or if it can't load), our own cards show
@@ -41,7 +53,22 @@ export function InstaFeed() {
   useEffect(() => {
     const el = live.current;
     if (!el) return;
-    const check = () => setWidget(el.childElementCount > 0 && el.offsetHeight > 80);
+    // the widget draws inside an open shadow root, so page CSS can't reach it: put our styles inside it
+    const dress = () => {
+      const roots: ShadowRoot[] = [];
+      const walk = (n: Element | ShadowRoot) => n.querySelectorAll("*").forEach((c) => { if (c.shadowRoot) { roots.push(c.shadowRoot); walk(c.shadowRoot); } });
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      walk(el);
+      document.querySelectorAll("[data-sk-overlays]").forEach((o) => o.shadowRoot && roots.push(o.shadowRoot));
+      roots.forEach((r) => {
+        if (r.querySelector("style[data-restropi]")) return;
+        const st = document.createElement("style");
+        st.setAttribute("data-restropi", "");
+        st.textContent = SK_CSS;
+        r.appendChild(st);
+      });
+    };
+    const check = () => { dress(); setWidget(el.childElementCount > 0 && el.offsetHeight > 80); };
     const mo = new MutationObserver(check);
     mo.observe(el, { childList: true, subtree: true });
     const t = window.setInterval(check, 1500);
