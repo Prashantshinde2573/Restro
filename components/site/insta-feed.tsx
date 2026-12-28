@@ -64,6 +64,18 @@ export function InstaFeed() {
         <div ref={live} className="sk-instagram-feed" data-embed-id="25737937" />
       </div>
       <Script src="https://widgets.sociablekit.com/instagram-feed/widget.js" strategy="lazyOnload" />
+      {/* the widget, dressed like the rest of the page: no white box, rounded cards, our own Follow button below */}
+      <style>{`
+#instagram .sk-instagram-feed, #instagram .sk-widget-root { background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; }
+#instagram .sk-profile, #instagram .sk-profile__actions, #instagram .sk-follow-button { display: none !important; }
+#instagram .sk-layout-item { border-radius: 24px !important; overflow: hidden !important; box-shadow: 0 18px 40px -22px rgba(20,40,30,.35) !important; }
+#instagram .sk-layout-item img, #instagram .sk-layout-item video { border-radius: 24px !important; }
+#instagram .sk-carousel-prev, #instagram .sk-carousel-next { width: 52px !important; height: 52px !important; border-radius: 999px !important; background: #fff !important; color: rgb(var(--ink)) !important; box-shadow: 0 0 0 1px rgba(0,0,0,.08) !important; }
+#instagram .sk-carousel-prev:hover, #instagram .sk-carousel-next:hover { background: rgb(var(--jade-soft)) !important; }
+#instagram .sk-carousel-dot[aria-current="true"], #instagram .sk-carousel-dot.active { background: rgb(var(--jade)) !important; }
+#instagram .sk_branding { margin-top: 8px !important; text-align: center; }
+#instagram .sk_branding a { font-size: 12px !important; color: rgb(var(--ink) / .45) !important; text-decoration: none !important; }
+`}</style>
 
       <div className={clsx("relative mt-8 lg:mt-12", widget && "hidden")}>
         <Scallop color="rgb(var(--jade) / 0.14)" className="-left-16 -top-12 h-[260px] w-[260px] lg:left-[3%] lg:h-[340px] lg:w-[340px]" />
