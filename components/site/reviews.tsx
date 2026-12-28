@@ -26,8 +26,8 @@ export function Reviews() {
               <video
                 ref={vid}
                 className="block aspect-[9/16] w-full object-cover"
-                src="/site/reviews/sk-cafe.mp4"
-                poster="/site/reviews/sk-cafe.jpg"
+                src="/site/reviews/sk-cafe.mp4?v=2"
+                poster="/site/reviews/sk-cafe.jpg?v=2"
                 preload="none"
                 playsInline
                 controls={playing}
