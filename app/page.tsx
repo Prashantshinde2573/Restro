@@ -10,6 +10,7 @@ import { SectionHead } from "@/components/site/head";
 import { Only, Story, WhyRestropi } from "@/components/site/sections";
 import { BrochureBook } from "@/components/site/brochure";
 import { ScanStory } from "@/components/site/scan-story";
+import { InstaFeed } from "@/components/site/insta-feed";
 
 export default function Landing() {
   return (
@@ -25,6 +26,7 @@ export default function Landing() {
           <BrochureBook />
           <Story />
           <Only />
+          <InstaFeed />
 
           <section id="pricing" className="relative isolate scroll-mt-20 overflow-hidden py-14 lg:py-28">
             <div className="relative mx-auto max-w-[1240px] px-5 lg:px-8">
