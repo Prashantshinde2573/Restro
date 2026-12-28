@@ -4,7 +4,8 @@
 // The pictures are copies kept in /public/site/insta; each card opens the Instagram profile.
 import clsx from "clsx";
 import Image from "next/image";
-import { useRef } from "react";
+import Script from "next/script";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Instagram } from "lucide-react";
 import { SectionHead } from "./head";
 
@@ -34,6 +35,18 @@ function Scallop({ className, color }: { className?: string; color: string }) {
 
 export function InstaFeed() {
   const row = useRef<HTMLDivElement>(null);
+  // live posts come from the SociableKit widget; until it draws (or if it can't load), our own cards show
+  const live = useRef<HTMLDivElement>(null);
+  const [widget, setWidget] = useState(false);
+  useEffect(() => {
+    const el = live.current;
+    if (!el) return;
+    const check = () => setWidget(el.childElementCount > 0 && el.offsetHeight > 80);
+    const mo = new MutationObserver(check);
+    mo.observe(el, { childList: true, subtree: true });
+    const t = window.setInterval(check, 1500);
+    return () => { mo.disconnect(); window.clearInterval(t); };
+  }, []);
   const go = (dir: number) => {
     const el = row.current;
     if (!el) return;
@@ -47,7 +60,12 @@ export function InstaFeed() {
         <SectionHead eyebrow="On Instagram" title="Tips and updates *for café owners*" sub="Short posts on running a café better, and what's new in Restropi." />
       </div>
 
-      <div className="relative mt-8 lg:mt-12">
+      <div className="mx-auto mt-8 max-w-[1240px] px-5 lg:mt-12 lg:px-8">
+        <div ref={live} className="sk-instagram-feed" data-embed-id="25737937" />
+      </div>
+      <Script src="https://widgets.sociablekit.com/instagram-feed/widget.js" strategy="lazyOnload" />
+
+      <div className={clsx("relative mt-8 lg:mt-12", widget && "hidden")}>
         <Scallop color="rgb(var(--jade) / 0.14)" className="-left-16 -top-12 h-[260px] w-[260px] lg:left-[3%] lg:h-[340px] lg:w-[340px]" />
         <Scallop color="rgb(var(--jade) / 0.22)" className="-right-14 bottom-0 h-[240px] w-[240px] lg:right-[5%] lg:h-[320px] lg:w-[320px]" />
 
@@ -78,7 +96,7 @@ export function InstaFeed() {
       </div>
 
       <div className="mx-auto mt-6 flex max-w-[1240px] items-center justify-center gap-3 px-5 lg:mt-8 lg:px-8">
-        <button type="button" onClick={() => go(-1)} aria-label="Previous posts" className="hidden h-[52px] w-[52px] place-items-center rounded-full bg-white text-ink ring-1 ring-black/[.08] transition hover:bg-jade-soft sm:grid">
+        <button type="button" onClick={() => go(-1)} aria-label="Previous posts" className={clsx(widget && "!hidden", "hidden h-[52px] w-[52px] place-items-center rounded-full bg-white text-ink ring-1 ring-black/[.08] transition hover:bg-jade-soft sm:grid")}>
           <ArrowLeft size={20} />
         </button>
         <a
@@ -93,7 +111,7 @@ export function InstaFeed() {
             <ArrowUpRight size={18} />
           </span>
         </a>
-        <button type="button" onClick={() => go(1)} aria-label="Next posts" className="hidden h-[52px] w-[52px] place-items-center rounded-full bg-white text-ink ring-1 ring-black/[.08] transition hover:bg-jade-soft sm:grid">
+        <button type="button" onClick={() => go(1)} aria-label="Next posts" className={clsx(widget && "!hidden", "hidden h-[52px] w-[52px] place-items-center rounded-full bg-white text-ink ring-1 ring-black/[.08] transition hover:bg-jade-soft sm:grid")}>
           <ArrowRight size={20} />
         </button>
       </div>
