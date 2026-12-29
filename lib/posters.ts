@@ -64,6 +64,22 @@ export function postersOn(plan: string, mode: AccessMode | undefined): boolean {
   if (mode === "on") return true;
   return POSTER_PLANS.includes(plan as PlanId);
 }
+/**
+ * Does this restaurant get this occasion's poster? The plan must be running. A restaurant the super
+ * admin picked by hand for the occasion gets it on any plan (unless posters are switched off for it);
+ * everyone else goes by plan or the on/off switch.
+ */
+export function getsOccasion(
+  o: { audience: string; city: string; rids: string[] },
+  r: { id: string; city: string | null; plan: string; status: string; renews_at: string; grace_until?: string | null },
+  mode: AccessMode | undefined,
+  now = Date.now(),
+): boolean {
+  if (!planRunning(r, now) || !inAudience(o, r)) return false;
+  if (o.audience === "pick") return mode !== "off";
+  return postersOn(r.plan, mode);
+}
+
 /** Only Growth and up can put an offer on a poster, even when the super admin switched Starter on. */
 export const canOffer = (plan: string) => POSTER_PLANS.includes(plan as PlanId);
 

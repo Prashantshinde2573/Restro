@@ -109,3 +109,19 @@ describe("festival posters: who gets them", () => {
     expect(cleanOffer({ text: "Free dessert", couponId: "c1" })).toEqual({ text: "Free dessert", couponId: "c1" });
   });
 });
+
+import { getsOccasion } from "@/lib/posters";
+describe("getsOccasion", () => {
+  const now = Date.parse("2026-12-29T10:00:00Z");
+  const run = { status: "active", renews_at: "2027-01-27T00:00:00Z", grace_until: null };
+  const starter = { id: "s1", city: "Latur", plan: "starter", ...run };
+  const growth = { id: "g1", city: "Latur", plan: "growth", ...run };
+  const pick = { audience: "pick", city: "", rids: ["s1", "g1"] };
+  const all = { audience: "all", city: "", rids: [] };
+  it("a hand-picked Starter gets the poster", () => expect(getsOccasion(pick, starter, undefined, now)).toBe(true));
+  it("not picked: Starter still doesn't", () => expect(getsOccasion({ ...pick, rids: ["g1"] }, starter, undefined, now)).toBe(false));
+  it("Starter doesn't get 'all' occasions", () => expect(getsOccasion(all, starter, undefined, now)).toBe(false));
+  it("Growth gets 'all'", () => expect(getsOccasion(all, growth, undefined, now)).toBe(true));
+  it("switched off stays off, even when picked", () => expect(getsOccasion(pick, starter, "off", now)).toBe(false));
+  it("plan not running: no poster, even when picked", () => expect(getsOccasion(pick, { ...starter, renews_at: "2026-12-20T00:00:00Z" }, "on", now)).toBe(false));
+});

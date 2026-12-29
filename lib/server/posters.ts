@@ -7,6 +7,7 @@ import {
   canOffer,
   clearsOn,
   cleanOffer,
+  getsOccasion,
   inAudience,
   phaseOf,
   planRunning,
@@ -118,7 +119,7 @@ export async function syncDeliveries(o: OccasionRow, rests: RestRow[], access: M
   const existing = must(await db.from("poster_deliveries").select("rid, design_no").eq("occasion_id", o.id), "deliveries") as { rid: string; design_no: number }[];
   const has = new Set(existing.map((e) => e.rid));
   // restaurants that already have one keep it (even if they are off now); new ones only when they can see it
-  const who = rests.filter((r) => has.has(r.id) || (eligible(r, access.get(r.id)) && inAudience(o, r)));
+  const who = rests.filter((r) => has.has(r.id) || getsOccasion(o, r, access.get(r.id)?.mode));
   const add = assignDesigns(nos, who.map((r) => ({ rid: r.id, city: r.city })), existing.map((e) => ({ rid: e.rid, designNo: e.design_no })));
   if (!add.length) return 0;
   const fresh = add.filter((x) => !has.has(x.rid)).map((x) => ({ occasion_id: o.id, rid: x.rid, design_no: x.designNo }));
@@ -150,9 +151,7 @@ export async function ownerPosters(rid: string): Promise<OwnerPosters> {
   let mine = await read();
   // a live occasion this restaurant should have but has no design for yet: share out now
   // (with the whole city in view, so neighbours keep getting different designs)
-  const missing = on
-    ? occasions.filter((o) => ["live", "ending"].includes(phaseOf(o, today)) && inAudience(o, rest) && designs.some((d) => d.occasion_id === o.id) && !mine.some((m) => m.occasion_id === o.id && designs.some((d) => d.occasion_id === o.id && d.no === m.design_no)))
-    : [];
+  const missing = occasions.filter((o) => ["live", "ending"].includes(phaseOf(o, today)) && getsOccasion(o, rest, a?.mode) && designs.some((d) => d.occasion_id === o.id) && !mine.some((m) => m.occasion_id === o.id && designs.some((d) => d.occasion_id === o.id && d.no === m.design_no)));
   if (missing.length) {
     const [all, allAccess] = await Promise.all([restaurants(), accessRows()]);
     for (const o of missing) await syncDeliveries(o, all, allAccess, designs).catch((e) => log("posters.sync_failed", { reason: String((e as Error).message).slice(0, 120) }));
@@ -183,11 +182,12 @@ export async function ownerPosters(rid: string): Promise<OwnerPosters> {
     };
     if (ph === "expired") past.push(item);
     // a restaurant switched off sees no new posters; the ones it has stay in its history
-    else if (on && item.post) current.push(item);
+    else if (item.post && getsOccasion(o, rest, a?.mode)) current.push(item);
   }
   current.sort((x, y) => x.eventDate.localeCompare(y.eventDate));
   past.sort((x, y) => y.eventDate.localeCompare(x.eventDate));
-  return { on, canOffer: canOffer(rest.plan), details: detailsOf(rest, a), current, past };
+  // a Starter restaurant picked for an occasion sees its posters, so the screen isn't the "upgrade" one
+  return { on: on || current.length > 0, canOffer: canOffer(rest.plan), details: detailsOf(rest, a), current, past };
 }
 
 /** Every file of an occasion, including uploads that were never saved as a design. */
