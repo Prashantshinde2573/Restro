@@ -16,7 +16,7 @@ import {
   type DesignRow,
   type OccasionRow,
 } from "@/lib/server/posters";
-import { FESTIVALS, assignDesigns, inAudience, isDay, phaseOf, planRunning } from "@/lib/posters";
+import { FESTIVALS, assignDesigns, getsOccasion, inAudience, isDay, phaseOf, planRunning } from "@/lib/posters";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -270,7 +270,7 @@ export async function POST(req: Request) {
         await syncDeliveries(occ, rests, access, designs);
         const { data: del } = await db.from("poster_deliveries").select("rid, design_no").eq("occasion_id", id);
         const saved = (del ?? []).map((d) => ({ rid: d.rid as string, designNo: d.design_no as number }));
-        const who = rests.filter((r) => eligible(r, access.get(r.id)) && inAudience(occ, r));
+        const who = rests.filter((r) => getsOccasion(occ, r, access.get(r.id)?.mode));
         const preview = assignDesigns(designs.map((d) => d.no), who.map((r) => ({ rid: r.id, city: r.city })), saved);
         return json({ ok: true, saved, preview });
       }
