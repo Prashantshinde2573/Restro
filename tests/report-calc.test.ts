@@ -106,3 +106,21 @@ describe("report emails", () => {
     expect(e.text).toMatch(/(Profit|Loss): Rs\./);
   });
 });
+
+import { billTotals as bt, chargesTotal } from "@/lib/bill-totals";
+describe("extra charges on a bill", () => {
+  it("no charges: the bill is exactly what it was before", () => {
+    expect(bt(500, 50)).toEqual(bt(500, 50, 0));
+    expect(bt(500, 50, 0)).not.toHaveProperty("charges");
+  });
+  it("a charge is added after the discount and taxed at the bill's rate", () => {
+    const plain = bt(500, 50);
+    const t = bt(500, 50, 100);
+    expect(t.charges).toBe(100);
+    expect(t.taxable).toBe(plain.taxable + 100);
+    expect(t.total).toBeGreaterThan(plain.total);
+  });
+  it("adds up charges across a bill's orders, ignoring empty ones", () => {
+    expect(chargesTotal([{ charges: [{ amount: 100 }, { amount: 0 }] }, {}, { charges: [{ amount: 50 }] }])).toBe(150);
+  });
+});

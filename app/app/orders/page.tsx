@@ -1,5 +1,6 @@
 "use client";
 
+import { seatingCharge } from "@/lib/seating";
 import { L, dateLocale } from "@/lib/i18n";
 import clsx from "clsx";
 import { ClaimCheck } from "@/components/claim-check";
@@ -414,11 +415,13 @@ export default function OrdersPage() {
                   const lines = bill.flatMap((o) => o.lines);
                   const offs = billDiscounts(bill);
                   const sub = orderTotal(lines);
+                  const extra = bill.flatMap((o) => o.charges ?? []);
                   const ok = printReceipt({
                     settings, outletName: outlet.name, label: orderWhere(sel, tables), billNo: sel.number,
                     lines: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
-                    totals: billTotals(sub, Math.min(sub, offs.reduce((s, d) => s + d.amount, 0))),
+                    totals: billTotals(sub, Math.min(sub, offs.reduce((s, d) => s + d.amount, 0)), extra.reduce((s, c) => s + c.amount, 0)),
                     discounts: offs,
+                    charges: extra,
                     payments: bill.flatMap((o) => o.payments ?? []),
                   });
                   if (!ok) toast(L("Allow pop-ups for this site to print"));
@@ -479,6 +482,7 @@ export default function OrdersPage() {
         billNo={pay?.[0]?.number}
         couponCode={pay?.find((o) => o.wantsCoupon)?.wantsCoupon}
         onCoupon={(code) => { if (pay?.length) orderActions.askCoupon(pay.map((o) => o.id), code); }}
+        seating={() => (pay?.[0]?.tableId ? seatingCharge(tables.find((x) => x.id === pay[0].tableId)?.hourly, pay) : null)}
         guest={(() => {
           const o = pay?.find((x) => x.guestPhone);
           return o ? { name: o.customer, phone: o.guestPhone } : undefined;
@@ -486,7 +490,7 @@ export default function OrdersPage() {
         onPaid={(payments, extra) => {
           if (!pay?.length) return;
           const o = pay[0];
-          return closeBill({ ids: pay.map((x) => x.id), payments, by: myName, tableId: o.tableId, partyId: o.tableId ? o.partyId ?? "A" : undefined, discount: extra?.discount, coupon: extra?.coupon, discounts: extra?.discounts });
+          return closeBill({ ids: pay.map((x) => x.id), payments, by: myName, tableId: o.tableId, partyId: o.tableId ? o.partyId ?? "A" : undefined, discount: extra?.discount, coupon: extra?.coupon, discounts: extra?.discounts, charges: extra?.charges });
         }}
       />
 

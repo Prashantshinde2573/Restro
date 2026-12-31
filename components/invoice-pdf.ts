@@ -50,6 +50,8 @@ export interface InvoiceData {
   discount: number;
   /** each discount with its reason; when given, these lines replace the single "Discount" line */
   discounts?: { label: string; amount: number }[];
+  /** extra charges added on top of the items */
+  charges?: { label: string; amount: number }[];
   gstHalfLabel: string; // "2.5%"
   cgst: number;
   sgst: number;
@@ -128,7 +130,9 @@ export function invoicePdf(d: InvoiceData): Blob {
   row("Subtotal", m2(d.subtotal));
   if (d.discounts?.length) for (const x of d.discounts) row(x.label.slice(0, 34), `- ${m2(x.amount)}`, { color: jade });
   else if (d.discount) row("Discount", `- ${m2(d.discount)}`, { color: jade });
-  if (d.discount) row("Taxable value", m2(d.subtotal - d.discount));
+  const extra = (d.charges ?? []).filter((c) => c.amount > 0);
+  for (const x of extra) row(x.label.slice(0, 34), `+ ${m2(x.amount)}`);
+  if (d.discount || extra.length) row("Taxable value", m2(d.subtotal - d.discount + extra.reduce((s, c) => s + c.amount, 0)));
   row(`CGST @ ${d.gstHalfLabel}`, m2(d.cgst));
   row(`SGST @ ${d.gstHalfLabel}`, m2(d.sgst));
   if (Math.abs(d.roundOff) >= 0.01) row("Round off", m2(d.roundOff));

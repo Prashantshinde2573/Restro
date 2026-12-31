@@ -7,7 +7,7 @@
 // the bill shows under "Payments to confirm" until someone confirms it.
 import { billOf, couponActions, discountsFrom, getCoupons, getOrders, normCode, orderActions, stampsForGuestPayment } from "./live";
 import { getTable, tableActions } from "./tables";
-import type { BillDiscount, Order, Payment } from "./types";
+import type { BillCharge, BillDiscount, Order, Payment } from "./types";
 import { gstRate } from "./format";
 
 /** Unpaid orders of one party at a table. */
@@ -33,8 +33,9 @@ export function closeBill(opts: {
   discount?: number;
   coupon?: string;
   discounts?: BillDiscount[];
+  charges?: BillCharge[];
 }): "paid" | "waiting" {
-  const r = opts.ids.length ? orderActions.settle(opts.ids, opts.payments, opts.by, { discount: opts.discount, coupon: opts.coupon, discounts: opts.discounts }) : "paid";
+  const r = opts.ids.length ? orderActions.settle(opts.ids, opts.payments, opts.by, { discount: opts.discount, coupon: opts.coupon, discounts: opts.discounts, charges: opts.charges }) : "paid";
   if (opts.tableId && opts.partyId) {
     if (r === "paid") paidUp(opts.tableId, opts.partyId, "bill paid");
     else tableActions.update(opts.tableId, opts.partyId, { status: "billing", paymentPending: true });

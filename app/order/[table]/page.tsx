@@ -33,6 +33,7 @@ import { CouponBox, PayPanel, ThankYou, guestCouponOff } from "@/components/gues
 import { GuestCountScreen } from "@/components/guest-count";
 import { gstRate, halfGstLabel, inr, minutesSince } from "@/lib/format";
 import { capacity, isShared, joinedName, tableActions, useAllTables } from "@/lib/tables";
+import { durationText, isHourly, seatingCharge } from "@/lib/seating";
 import { callActions, googleReviewLink, cloudConfigured, currentOutletId, guestCanCancel, feedbackActions, liveCalls, useCalls, guestActions, orderActions, orderingOpen, sessionActions, useAccount, useAllMenu, useCategories, useDishNumbers, useFeature, useMenu, useOrders, useSettings } from "@/lib/live";
 import { useReady } from "@/lib/store";
 import { cloudSignOut, ensureGuest, gatewayFor, guestCoupon, guestCouponsOn, guestStamps, payStatus, reloadLists, useCloud, type GatewayInfo, type GuestCoupon } from "@/lib/cloud";
@@ -104,7 +105,6 @@ export default function GuestOrder() {
   const cafe = settings.businessType === "cafe" && !settings.mixed; // counter only, no tables
   // pay before the order goes to the kitchen. The counter QR follows the café's "Guests pay first"
   // setting too: off = order → café accepts → pay (UPI / at the counter) → collect when ready.
-  const payNow = settings.payFirst;
   // QR ordering is in every plan (it is the Restropi USP); the check stays for outlet types and future plans.
   const qrOn = useFeature("qrOrdering") === "ok";
   const menuAll = useMenu();
@@ -117,6 +117,17 @@ export default function GuestOrder() {
   const t = counter ? undefined : tables.find((x) => x.id.toUpperCase() === table) ?? tables.find((x) => x.name.toUpperCase() === table);
   // this table is pushed up against another one: the group orders and pays on that table's QR
   const joinedMain = t?.joinedTo ? tables.find((x) => x.id === t.joinedTo) : undefined;
+  // a table that charges by the hour: the guest pays at the counter at the end (the seating time is known only then),
+  // so "pay first" and paying from the phone are off on this table only
+  const hourly = !counter && isHourly(t) ? t!.hourly! : undefined;
+  const payNow = settings.payFirst && !hourly;
+  const atCounter = !!settings.payAtCounter || !!hourly;
+  const [seatTick, setSeatTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!hourly) return;
+    const id = setInterval(() => setSeatTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [!!hourly]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (joinedMain) window.location.replace(`/order/${encodeURIComponent(joinedMain.id)}${window.location.search}`);
   }, [joinedMain?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -952,7 +963,8 @@ export default function GuestOrder() {
   const tip = Math.round((billItems * tipPct) / 100);
   const billTotal = Math.round(billTaxable + billGst + tip);
   // pay at the counter: the plain bill (tips, rewards and coupons are handled by the staff there)
-  const counterTotal = Math.round(billItems * (1 + gstRate()));
+  const seat = hourly ? seatingCharge(hourly, unbilled, seatTick) : null;
+  const counterTotal = Math.round((billItems + (seat?.amount ?? 0)) * (1 + gstRate()));
   const billIds = unbilled.map((o) => o.id);
   const who = guest?.name ?? "Guest";
 
@@ -1202,6 +1214,15 @@ export default function GuestOrder() {
         </div>
       )}
 
+      {qrOn && hourly && (
+        <div className="mx-4 mb-3 rounded-[18px] bg-sky-soft px-4 py-3 text-[14px] text-sky" role="note">
+          <b>⏱ {tx(lang, `This table has a seating charge of ${inr(hourly.rate)} per hour.`, `या टेबलला तासाला ${inr(hourly.rate)} बसण्याचे शुल्क आहे.`)}</b>{" "}
+          {hourly.freeMin ? tx(lang, `First ${hourly.freeMin} minutes free. `, `पहिली ${hourly.freeMin} मिनिटं मोफत. `) : ""}
+          {seat ? tx(lang, `Time at table: ${durationText(seat.minutes)}. `, `टेबलवर वेळ: ${durationText(seat.minutes)}. `) : ""}
+          {tx(lang, "Please pay at the counter when you leave.", "निघताना काउंटरवर पैसे द्या.")}
+        </div>
+      )}
+
       {qrOn && !isOpen && (
         <div className="mx-4 mb-3 rounded-[18px] bg-saffron-soft px-4 py-3 text-[14px]">
           <b>{hours.open ? "" : hours.why === "paused" ? tx(lang, "Orders paused.", "ऑर्डर थांबवल्या आहेत.") : tx(lang, "We're closed right now.", "आत्ता ऑर्डर बंद आहे.")}</b> {closedText}
@@ -1422,7 +1443,7 @@ export default function GuestOrder() {
                   </button>
                 )}
                 <Button size="lg" className="shadow-float" onClick={() => { setTipPct(0); setUseReward(true); setBillOpen(true); }}>
-                  {waiting && !waiting.payFirst ? tx(lang, "Payment on the way", "पैसे देत आहे") : settings.payAtCounter ? <>{tx(lang, "Bill", "बिल")} <span className="tnum">{inr(counterTotal)}</span></> : <>{tx(lang, "Pay", "भरा")} <span className="tnum">{inr(billTotal)}</span></>}
+                  {waiting && !waiting.payFirst ? tx(lang, "Payment on the way", "पैसे देत आहे") : atCounter ? <>{tx(lang, "Bill", "बिल")} <span className="tnum">{inr(counterTotal)}</span></> : <>{tx(lang, "Pay", "भरा")} <span className="tnum">{inr(billTotal)}</span></>}
                 </Button>
               </div>
             )}
@@ -1632,7 +1653,7 @@ export default function GuestOrder() {
 
       {/* ---------- pay-first: pay for this order ---------- */}
       <Sheet open={payOpen} onClose={() => setPayOpen(false)} title={tx(lang, `Pay ${inr(payable)}`, `${inr(payable)} भरा`)}>
-        {payOpen && settings.payAtCounter ? (
+        {payOpen && atCounter ? (
           <div className="space-y-4">
             <PayAtCounter lang={lang} card={settings.acceptCard !== false} />
             <Button size="lg" className="w-full" onClick={() => payFirstLater("cash")}>{tx(lang, "Place order · pay at the counter", "ऑर्डर द्या · काउंटरवर पैसे भरा")}</Button>
@@ -1776,7 +1797,7 @@ export default function GuestOrder() {
           </div>
         ) : unbilled.length === 0 ? (
           <BillDone state={billState} claimTotal={sentClaim ? sentClaim.payments.reduce((a, p) => a + p.amount, 0) : 0} paidTotal={paidTotal} lang={lang} />
-        ) : settings.payAtCounter ? (
+        ) : atCounter ? (
           // the owner takes every payment at the counter: the bill, and where to pay (no QR, no online pay)
           <div className="space-y-4">
             <div className="overflow-hidden rounded-group bg-surface">
@@ -1788,6 +1809,12 @@ export default function GuestOrder() {
                   ))}
                 </div>
               ))}
+              {seat && (
+                <div className="flex justify-between border-t border-line px-4 py-3 text-[14px]">
+                  <span>{tx(lang, `Seating charge so far (${durationText(seat.minutes)})`, `आत्तापर्यंत बसण्याचे शुल्क (${durationText(seat.minutes)})`)}</span>
+                  <span className="tnum">{inr(seat.amount)}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-line px-4 py-3 text-[17px] font-semibold"><span>{tx(lang, "Total (incl. GST)", "एकूण (GST सह)")}</span><span className="tnum">{inr(counterTotal)}</span></div>
             </div>
             <PayAtCounter lang={lang} card={settings.acceptCard !== false} />

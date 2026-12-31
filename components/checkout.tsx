@@ -15,7 +15,7 @@ import { useToast } from "./toast";
 import { gstRate, halfGstLabel, inr } from "@/lib/format";
 import { PaymentSplit, paidSum } from "./payment-split";
 import { KhataPicker } from "./khata-picker";
-import type { BillDiscount, Coupon, KhataAccount, Payment, PayMethod } from "@/lib/types";
+import type { BillCharge, BillDiscount, Coupon, KhataAccount, Payment, PayMethod } from "@/lib/types";
 
 type Method = "upi" | "cash" | "card" | "khata" | "mixed" | "split";
 
@@ -35,13 +35,14 @@ export function Checkout({
   guest,
   couponCode,
   onCoupon,
+  seating,
 }: {
   open: boolean;
   onClose: () => void;
   subtotal: number;
   label: string;
   /** Return "waiting" when the bill needs the owner's OK before it closes. */
-  onPaid?: (payments: Payment[], extra?: { coupon?: string; discount?: number; discounts?: BillDiscount[] }) => "paid" | "waiting" | void;
+  onPaid?: (payments: Payment[], extra?: { coupon?: string; discount?: number; discounts?: BillDiscount[]; charges?: BillCharge[] }) => "paid" | "waiting" | void;
   preferred?: PayMethod; // what the guest asked for from their phone
   prepaid?: Payment[]; // already paid by the guest from their phone (e.g. UPI half)
   lines?: { name: string; qty: number; price: number }[]; // what's on the bill (for the receipt)
@@ -52,6 +53,8 @@ export function Checkout({
   couponCode?: string;
   /** a coupon was put on or taken off this bill here: the guest's phone shows the same bill */
   onCoupon?: (code?: string) => void;
+  /** the table charges by the hour: the seating charge right now (worked out when the sheet opens) */
+  seating?: () => BillCharge | null;
 }) {
   const toast = useToast();
   const [method, setMethod] = useState<Method>("upi");
@@ -63,7 +66,10 @@ export function Checkout({
   const [done, setDone] = useState(false);
   // the bill as it was when it was paid: the screen behind clears its cart once paid,
   // so the "Paid" screen, receipt, PDF and WhatsApp bill must not read the live (now empty) bill
-  const [paidBill, setPaidBill] = useState<{ subtotal: number; label: string; lines?: { name: string; qty: number; price: number }[]; billNo?: number; t: ReturnType<typeof billTotals>; discounts: BillDiscount[] } | null>(null);
+  const [paidBill, setPaidBill] = useState<{ subtotal: number; label: string; lines?: { name: string; qty: number; price: number }[]; billNo?: number; t: ReturnType<typeof billTotals>; discounts: BillDiscount[]; charges: BillCharge[] } | null>(null);
+  // extra charges put on this bill (cake cutting, decoration…): on top of the items, after any discount
+  const [charges, setCharges] = useState<BillCharge[]>([]);
+  const [chargeDraft, setChargeDraft] = useState<{ open: boolean; label: string; amount: string }>({ open: false, label: "", amount: "" });
   const [waiting, setWaiting] = useState(false);
   const [phone, setPhone] = useState("");
   const [guestName, setGuestName] = useState("");
@@ -98,6 +104,9 @@ export function Checkout({
       setCash(null);
       setDiscountPct(0);
       setCustom({ on: false, kind: "pct", value: "" });
+      const seat = seating?.();
+      setCharges(seat && seat.amount > 0 ? [{ id: seat.id, kind: seat.kind, label: seat.label, amount: seat.amount }] : []);
+      setChargeDraft({ open: false, label: "", amount: "" });
       setPhone(guest?.phone ?? "");
       setGuestName(guest?.name ?? "");
       setUseReward(null);
@@ -140,7 +149,8 @@ export function Checkout({
   // the bill that uses the reward earns no stamp: the new card starts at 0
   const willStamp = stampsOn && phoneKey.length === 10 && !stampWhyNot && mayGive && !(rewardAmt > 0) && (giveStamp ?? prog.auto);
   const baseOff = coupon ? couponOff(coupon, subtotal) : custom.on ? customOff : Math.round((subtotal * discountPct) / 100);
-  const t = billTotals(subtotal, Math.min(subtotal, baseOff + rewardAmt));
+  const chargeSum = charges.reduce((s, c) => s + c.amount, 0);
+  const t = billTotals(subtotal, Math.min(subtotal, baseOff + rewardAmt), chargeSum);
   // each discount with its reason: on the bill, the e-bill, the order and in reports
   const offOthers = Math.max(0, t.discount - rewardAmt);
   const discounts: BillDiscount[] = [
@@ -178,7 +188,7 @@ export function Checkout({
   const outlet = useCurrentOutlet();
   const me = useMe();
   const receipt = () => {
-    const b = paidBill ?? { subtotal, label, lines, billNo, t, discounts };
+    const b = paidBill ?? { subtotal, label, lines, billNo, t, discounts, charges };
     return {
       by: me?.name,
       customer: guestName.trim() || undefined,
@@ -189,6 +199,7 @@ export function Checkout({
       lines: b.lines?.length ? b.lines : [{ name: "Food & drinks", qty: 1, price: b.subtotal }],
       totals: b.t,
       discounts: b.discounts,
+      charges: b.charges,
       payments: paidWith,
     };
   };
@@ -205,7 +216,7 @@ export function Checkout({
   }, [phone, subtotal]);
 
   const finish = () => {
-    setPaidBill({ subtotal, label, lines, billNo, t, discounts });
+    setPaidBill({ subtotal, label, lines, billNo, t, discounts, charges });
     setDone(true);
     const payments: Payment[] =
       method === "mixed"
@@ -230,7 +241,7 @@ export function Checkout({
     );
     if (rewardAmt > 0) stampActions.redeem(phone, liveCount, prog.needed, { reward: prog.reward, amount: rewardAmt, orderNo: billNo, by: me?.name, outletId: outlet.id });
     if (willStamp) stampActions.give(phone, { orderNo: billNo, by: me?.name, outletId: outlet.id });
-    const r = onPaid?.(payments, { coupon: coupon?.code, discount: t.discount, discounts });
+    const r = onPaid?.(payments, { coupon: coupon?.code, discount: t.discount, discounts, ...(charges.length ? { charges } : {}) });
     setWaiting(r === "waiting");
   };
 
@@ -377,7 +388,7 @@ export function Checkout({
                 const ok = printReceipt({
                   by: me?.name, customer: guestName.trim() || undefined, settings, outletName: outlet.name, label, billNo,
                   lines: lines?.length ? lines : [{ name: "Food & drinks", qty: 1, price: subtotal }],
-                  totals: t, discounts, payments: prepaid ?? [],
+                  totals: t, discounts, charges, payments: prepaid ?? [],
                 });
                 if (!ok) toast(L("Allow pop-ups for this site to print"));
                 else toast(upi ? L("Bill printed with a QR for {0}. Mark it paid once the money is in.", inr(t.total - prepaidSum)) : L("Bill printed. Add your UPI ID in Settings to print a pay QR on it."));
@@ -390,6 +401,7 @@ export function Checkout({
               <div className="flex justify-between"><dt>{L("Items")}</dt><dd className="tnum">{inr(t.subtotal, { decimals: true })}</dd></div>
               {t.discount - rewardAmt > 0 && <div className="flex justify-between text-jade"><dt>{discounts.find((d) => d.kind !== "reward")?.label ?? L("Discount")}{coupon && couponCode && normCode(couponCode) === coupon.code ? L(" · from the guest") : ""}</dt><dd className="tnum">−{inr(t.discount - rewardAmt, { decimals: true })}</dd></div>}
               {rewardAmt > 0 && <div className="flex justify-between text-jade"><dt>{L("Stamp card ·")} {prog.reward}</dt><dd className="tnum">−{inr(rewardAmt, { decimals: true })}</dd></div>}
+              {charges.map((c) => <div key={c.id} className="flex justify-between text-ink"><dt>{c.label}</dt><dd className="tnum">+{inr(c.amount, { decimals: true })}</dd></div>)}
               <div className="flex justify-between"><dt>{L("CGST")} {halfGstLabel()}</dt><dd className="tnum">{inr(t.cgst, { decimals: true })}</dd></div>
               <div className="flex justify-between"><dt>{L("SGST")} {halfGstLabel()}</dt><dd className="tnum">{inr(t.sgst, { decimals: true })}</dd></div>
               <div className="flex justify-between"><dt>{L("Round off")}</dt><dd className="tnum">{t.roundOff.toFixed(2)}</dd></div>
@@ -466,6 +478,39 @@ export function Checkout({
               )
             )}
             {codeErr && <p className="mt-1.5 text-[12.5px] text-rose">{codeErr}</p>}
+            {canDiscount && (
+              <div className="mt-3 border-t border-line pt-3">
+                {charges.map((c) => (
+                  <div key={c.id} className="mb-1.5 flex items-center justify-between rounded-ctl bg-sunken px-3 py-2 text-[13.5px]">
+                    <span className="font-semibold">{c.label}</span>
+                    <span className="flex items-center gap-2"><span className="tnum">+{inr(c.amount)}</span>
+                      <button type="button" aria-label={L("Remove {0}", c.label)} onClick={() => setCharges((xs) => xs.filter((x) => x.id !== c.id))} className="p-1 text-muted"><X size={15} /></button>
+                    </span>
+                  </div>
+                ))}
+                {chargeDraft.open ? (
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const amount = Math.round((Number(chargeDraft.amount) || 0) * 100) / 100;
+                      const name = chargeDraft.label.trim();
+                      if (!name || !(amount > 0)) return;
+                      setCharges((xs) => [...xs, { id: `ch${Date.now().toString(36)}`, kind: "extra", label: name.slice(0, 40), amount }]);
+                      setChargeDraft({ open: false, label: "", amount: "" });
+                    }}
+                  >
+                    <input className={clsx(inputCls, "!h-10 !text-[14px]")} placeholder={L("e.g. Cake cutting")} value={chargeDraft.label} onChange={(e) => setChargeDraft((d) => ({ ...d, label: e.target.value }))} aria-label={L("Charge name")} autoFocus />
+                    <input className={clsx(inputCls, "!h-10 !w-28 shrink-0 !text-[14px]")} inputMode="decimal" placeholder="₹" value={chargeDraft.amount} onChange={(e) => setChargeDraft((d) => ({ ...d, amount: e.target.value.replace(/[^\d.]/g, "") }))} aria-label={L("Charge amount in rupees")} />
+                    <Button type="submit" variant="tinted" size="sm" className="!h-10 shrink-0" disabled={!chargeDraft.label.trim() || !(Number(chargeDraft.amount) > 0)}>{L("Add")}</Button>
+                  </form>
+                ) : (
+                  <button type="button" onClick={() => setChargeDraft({ open: true, label: "", amount: "" })} className="inline-flex items-center gap-1 rounded-full bg-sunken px-3 py-1.5 text-[13px] font-semibold text-muted">
+                    <Plus size={13} /> {L("Extra charge")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
 

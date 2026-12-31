@@ -1,5 +1,6 @@
 "use client";
 
+import { seatingCharge } from "@/lib/seating";
 import { fromPrice, hasSizes, needsChoice, sizedName, sizesOf } from "@/lib/sizes";
 import { hasCounter, hasTables } from "@/lib/access";
 import clsx from "clsx";
@@ -468,6 +469,7 @@ function PosScreen() {
         onClose={() => setPay(false)}
         subtotal={chargeAmount}
         label={label}
+        seating={() => (type === "dine-in" && tb ? seatingCharge(tb.hourly, getOrders().filter((o) => o.tableId === tb.id && (o.partyId ?? "A") === (pty?.id ?? party ?? "A") && o.status !== "paid" && o.status !== "cancelled")) : null)}
         // a guest who ordered from the table QR gave a name and number: fill them in for the bill
         guest={(() => {
           const o = getOrders().find((x) => (type === "dine-in" ? !!tb && x.tableId === tb.id && (x.partyId ?? "A") === (pty?.id ?? party ?? "A") : sentIds.includes(x.id)) && x.status !== "paid" && x.status !== "cancelled" && x.guestPhone);
@@ -499,6 +501,7 @@ function PosScreen() {
             discount: extra?.discount,
             coupon: extra?.coupon,
             discounts: extra?.discounts,
+            charges: extra?.charges,
           });
           setSentIds([]);
           setLines([]);
