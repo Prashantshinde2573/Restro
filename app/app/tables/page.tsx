@@ -1,5 +1,6 @@
 "use client";
 
+import { isHourly, seatingCharge } from "@/lib/seating";
 import { L } from "@/lib/i18n";
 import { ClaimCheck } from "@/components/claim-check";
 import { useCloud } from "@/lib/cloud";
@@ -243,6 +244,7 @@ export default function TablesPage() {
                           <span className={clsx("flex items-center gap-1", long && "font-semibold text-rose")}>
                             <Clock size={12} /> {mins} {L("min ·")} {seatsTaken(t)}/{cap}
                           </span>
+                          {isHourly(t) && <span className="font-semibold text-sky">{L("Seating ₹{0}/hr", t.hourly!.rate)}</span>}
                           {toConfirm ? <span className="font-semibold text-saffron">{L("Paid? Confirm")}</span> : total ? <span className="font-semibold text-ink tnum">{inr(Math.round(total * (1 + gstRate())))}{isShared(t) && <span className="font-normal text-muted"> · {t.parties.length} {L("bills")}</span>}</span> : t.parties.every((p) => p.paid) ? <span className="flex items-center gap-1 font-semibold text-jade"><Check size={12} /> {L("Paid")}</span> : <span>{L("Not ordered")}</span>}
                         </>
                       )}
@@ -582,6 +584,7 @@ export default function TablesPage() {
         billNo={pay ? partyOrders(pay.tableId, pay.party.id)[0]?.number : undefined}
         couponCode={pay ? partyOrders(pay.tableId, pay.party.id).find((o) => o.wantsCoupon)?.wantsCoupon : undefined}
         onCoupon={(code) => { if (pay) orderActions.askCoupon(partyOrders(pay.tableId, pay.party.id).map((o) => o.id), code); }}
+        seating={() => (pay ? seatingCharge(tables.find((x) => x.id === pay.tableId)?.hourly, partyOrders(pay.tableId, pay.party.id)) : null)}
         guest={(() => {
           const o = pay ? partyOrders(pay.tableId, pay.party.id).find((x) => x.guestPhone) : undefined;
           return o ? { name: o.customer, phone: o.guestPhone } : undefined;

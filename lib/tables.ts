@@ -137,8 +137,14 @@ export const tableActions = {
     if (made.length) logActivity("table", `Added tables ${made[0].name}–${made[made.length - 1].name}`, outletId);
     return made.length;
   },
-  edit(tableId: string, changes: { name?: string; zone?: string; seats?: number }) {
-    patch(tableId, (x) => ({ ...x, ...changes, name: (changes.name ?? x.name).trim(), zone: (changes.zone ?? x.zone).trim() || "Indoor" }));
+  edit(tableId: string, changes: { name?: string; zone?: string; seats?: number; hourly?: Table["hourly"] | null }) {
+    const { hourly, ...rest } = changes;
+    patch(tableId, (x) => {
+      const next: Table = { ...x, ...rest, name: (rest.name ?? x.name).trim(), zone: (rest.zone ?? x.zone).trim() || "Indoor" };
+      if (hourly === null) delete next.hourly;
+      else if (hourly) next.hourly = hourly;
+      return next;
+    });
   },
   /** Only an empty table can be removed. */
   remove(tableId: string) {

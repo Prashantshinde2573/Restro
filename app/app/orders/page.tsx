@@ -1,5 +1,6 @@
 "use client";
 
+import { seatingCharge } from "@/lib/seating";
 import { L, dateLocale } from "@/lib/i18n";
 import clsx from "clsx";
 import { ClaimCheck } from "@/components/claim-check";
@@ -481,6 +482,7 @@ export default function OrdersPage() {
         billNo={pay?.[0]?.number}
         couponCode={pay?.find((o) => o.wantsCoupon)?.wantsCoupon}
         onCoupon={(code) => { if (pay?.length) orderActions.askCoupon(pay.map((o) => o.id), code); }}
+        seating={() => (pay?.[0]?.tableId ? seatingCharge(tables.find((x) => x.id === pay[0].tableId)?.hourly, pay) : null)}
         guest={(() => {
           const o = pay?.find((x) => x.guestPhone);
           return o ? { name: o.customer, phone: o.guestPhone } : undefined;

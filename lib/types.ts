@@ -191,6 +191,8 @@ export interface Table {
   // The table needs cleaning: set when a group leaves after paying (or by staff), cleared with "Cleaned".
   // to / toName: the team member sent to clean it; by: who sent them.
   cleaning?: TableCleaning;
+  /** charges by the hour (₹ per hour, first minutes free): clock starts at the first order; guests pay at the counter */
+  hourly?: { rate: number; freeMin?: number };
 }
 export interface TableCleaning {
   since: string; // ISO

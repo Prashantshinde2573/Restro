@@ -35,6 +35,7 @@ export function Checkout({
   guest,
   couponCode,
   onCoupon,
+  seating,
 }: {
   open: boolean;
   onClose: () => void;
@@ -52,6 +53,8 @@ export function Checkout({
   couponCode?: string;
   /** a coupon was put on or taken off this bill here: the guest's phone shows the same bill */
   onCoupon?: (code?: string) => void;
+  /** the table charges by the hour: the seating charge right now (worked out when the sheet opens) */
+  seating?: () => BillCharge | null;
 }) {
   const toast = useToast();
   const [method, setMethod] = useState<Method>("upi");
@@ -101,7 +104,8 @@ export function Checkout({
       setCash(null);
       setDiscountPct(0);
       setCustom({ on: false, kind: "pct", value: "" });
-      setCharges([]);
+      const seat = seating?.();
+      setCharges(seat && seat.amount > 0 ? [{ id: seat.id, kind: seat.kind, label: seat.label, amount: seat.amount }] : []);
       setChargeDraft({ open: false, label: "", amount: "" });
       setPhone(guest?.phone ?? "");
       setGuestName(guest?.name ?? "");
