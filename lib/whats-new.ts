@@ -14,6 +14,30 @@ export type WhatsNew = {
 
 export const WHATS_NEW: WhatsNew[] = [
   {
+    id: "2027-01-01-charges",
+    date: "2027-01-01",
+    tag: "new",
+    title: { en: "Extra charges on bills and hourly seating charge", mr: "बिलात extra charge आणि तासाप्रमाणे seating charge", hi: "बिल में extra charge और घंटे के हिसाब से seating charge" },
+    points: {
+      en: [
+        "On the bill screen, tap \"+ Extra charge\" to add cake cutting, decoration or anything else. It shows on the printed bill, PDF and WhatsApp bill.",
+        "Tables → Manage tables → edit a table → \"Hourly seating charge\": set ₹ per hour and free minutes, for one table or the whole area.",
+        "The timer starts with the table's first order. Guests see the rate and their time on their phone and pay at the counter. The seating charge is added to the bill by itself, and you can change or remove it.",
+      ],
+      mr: [
+        "बिल screen वर \"+ Extra charge\" दाबा आणि cake cutting, decoration किंवा इतर काहीही जोडा. ते print केलेल्या बिलावर, PDF आणि WhatsApp बिलावर दिसतं.",
+        "Tables → Manage tables → table edit करा → \"Hourly seating charge\": ₹ प्रति तास आणि free मिनिटं टाका, एका table साठी किंवा पूर्ण area साठी.",
+        "Table वर पहिली order आली की टायमर सुरू होतो. Guest ला phone वर दर आणि वेळ दिसते, आणि ते काउंटरवर पैसे देतात. Seating charge बिलात आपोआप येतो, तो बदलता किंवा काढता येतो.",
+      ],
+      hi: [
+        "बिल screen पर \"+ Extra charge\" दबाएँ और cake cutting, decoration या कुछ भी जोड़ें. यह print बिल, PDF और WhatsApp बिल पर दिखता है.",
+        "Tables → Manage tables → table edit करें → \"Hourly seating charge\": ₹ प्रति घंटा और free मिनट डालें, एक table या पूरे area के लिए.",
+        "Table पर पहला order आते ही टाइमर शुरू होता है. Guest को phone पर दर और समय दिखता है और वे काउंटर पर पैसे देते हैं. Seating charge बिल में अपने आप आता है, इसे बदल या हटा सकते हैं.",
+      ],
+    },
+    href: "/app/tables",
+  },
+  {
     id: "2026-12-14-tables",
     date: "2026-12-14",
     tag: "new",
