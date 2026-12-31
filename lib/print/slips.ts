@@ -1,6 +1,6 @@
 // What goes on paper: the bill (same content as the printed receipt) and the kitchen ticket (KOT).
 import { gstRate, halfGstLabel } from "@/lib/format";
-import { dueOf, methodName, money, offLines, title, whenText, type ReceiptData } from "@/components/receipt";
+import { chargeLines, dueOf, methodName, money, offLines, taxableOf, title, whenText, type ReceiptData } from "@/components/receipt";
 import { upiUri } from "@/components/upi";
 import type { TextOpt } from "./text-slip";
 
@@ -38,7 +38,8 @@ export function billSlip(r: ReceiptData, d: SlipBuilder) {
   d.rule();
   d.row(`Subtotal (${items} ${items === 1 ? "item" : "items"})`, money(r.totals.subtotal), { size: 18 });
   for (const x of offLines(r)) d.row(x.label, `-${money(x.amount)}`, { size: 18 });
-  if (r.totals.discount) d.row("Taxable value", money(r.totals.subtotal - r.totals.discount), { size: 18 });
+  for (const x of chargeLines(r)) d.row(x.label, `+${money(x.amount)}`, { size: 18 });
+  if (r.totals.discount || chargeLines(r).length) d.row("Taxable value", money(taxableOf(r)), { size: 18 });
   if (r.totals.cgst || r.totals.sgst) {
     d.row(`CGST @ ${halfGstLabel()}`, money(r.totals.cgst), { size: 18 });
     d.row(`SGST @ ${halfGstLabel()}`, money(r.totals.sgst), { size: 18 });

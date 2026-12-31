@@ -499,6 +499,7 @@ function PosScreen() {
             discount: extra?.discount,
             coupon: extra?.coupon,
             discounts: extra?.discounts,
+            charges: extra?.charges,
           });
           setSentIds([]);
           setLines([]);

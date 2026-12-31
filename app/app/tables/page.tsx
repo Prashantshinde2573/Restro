@@ -589,7 +589,7 @@ export default function TablesPage() {
         onPaid={(payments, extra) => {
           if (!pay) return;
           const ids = partyOrders(pay.tableId, pay.party.id).map((o) => o.id);
-          return closeBill({ ids, payments, by: myName, tableId: pay.tableId, partyId: pay.party.id, discount: extra?.discount, coupon: extra?.coupon, discounts: extra?.discounts });
+          return closeBill({ ids, payments, by: myName, tableId: pay.tableId, partyId: pay.party.id, discount: extra?.discount, coupon: extra?.coupon, discounts: extra?.discounts, charges: extra?.charges });
         }}
       />
     </>

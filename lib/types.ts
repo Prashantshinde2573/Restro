@@ -253,6 +253,14 @@ export interface BillDiscount {
   code?: string; // the coupon code
 }
 
+/** Money added to a bill on top of the items (cake cutting, decoration, seating time). */
+export interface BillCharge {
+  id: string;
+  kind: "extra" | "seating";
+  label: string; // "Cake cutting", "Seating charge (1h 30m)"
+  amount: number; // rupees, before GST (GST follows the bill's rate)
+}
+
 /** "It's paid" from someone who can't close bills alone: waits for the owner (or a trusted manager). */
 export interface PayClaim {
   id: string; // same id on every order of the bill
@@ -266,6 +274,8 @@ export interface PayClaim {
   reward?: { name: string; amount: number };
   /** each discount with its reason (newer claims) */
   discounts?: BillDiscount[];
+  /** extra charges put on the bill at checkout */
+  charges?: BillCharge[];
 }
 
 /** One line in the activity log: who did what, when. */
@@ -362,6 +372,8 @@ export interface Order {
   outletId?: string; // which outlet took the order
   /** the bill's discounts, with their reasons (on the first order of the bill) */
   discounts?: BillDiscount[];
+  /** extra charges on the bill (cake cutting, seating time…), on the first order of the bill */
+  charges?: BillCharge[];
   /** paid on the restaurant's own gateway (written by the server only) */
   gateway?: { intent: string; provider: "razorpay" | "cashfree"; paymentId: string; method?: "upi" | "card" };
 }

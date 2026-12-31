@@ -14,7 +14,7 @@ import { getCloud, guestAddOn, guestCancelOrder, guestUpsert, isConnected } from
 export { cloudConfigured };
 import { liveStamps, mayAct, programOf, stampProblem } from "./stamps";
 import { canConfirmPay, featureState, hasPerm, inOutlet, isMixed, outletKinds, type Feature, type FeatureState, type Member, type Perm } from "./access";
-import type { Account, ActivityEntry, BillDiscount, CancelRequest, CancelledLine, Category, Customer, Feedback, MenuItem, Order, OrderLine, OrderStatus, Outlet, OutletSettings, PayClaim, Payment, PayMethod, StockItem, StockLog, Coupon } from "./types";
+import type { Account, ActivityEntry, BillCharge, BillDiscount, CancelRequest, CancelledLine, Category, Customer, Feedback, MenuItem, Order, OrderLine, OrderStatus, Outlet, OutletSettings, PayClaim, Payment, PayMethod, StockItem, StockLog, Coupon } from "./types";
 
 export { hydrateStores };
 /* ---------------- account, outlets, members, who is signed in ---------------- */
@@ -595,13 +595,14 @@ export const orderActions = {
    * closes it straight away; anyone else's "paid" waits for their OK.
    * Returns "paid" or "waiting".
    */
-  settle(ids: string[], payments: Payment[], by: string, opts: { source?: PayClaim["source"]; discount?: number; coupon?: string; reward?: PayClaim["reward"]; discounts?: BillDiscount[] } = {}): "paid" | "waiting" {
+  settle(ids: string[], payments: Payment[], by: string, opts: { source?: PayClaim["source"]; discount?: number; coupon?: string; reward?: PayClaim["reward"]; discounts?: BillDiscount[]; charges?: BillCharge[] } = {}): "paid" | "waiting" {
     const c = getCloud();
     // staff the owner lets collect bills ("Charge bills") close them at once; only others' wait for the owner's OK
     const trusted = c.role !== "guest" && opts.source !== "guest" && (canConfirmPay(currentMember()) || hasPerm(currentMember(), "charge"));
     const discounts = opts.discounts ?? discountsFrom(opts);
+    const charges = (opts.charges ?? []).filter((c) => c.amount > 0);
     if (trusted) {
-      orderActions.pay(ids, payments, by, undefined, discounts);
+      orderActions.pay(ids, payments, by, undefined, discounts, charges);
       return "paid";
     }
     const claim: PayClaim = {
@@ -614,6 +615,7 @@ export const orderActions = {
       ...(opts.coupon ? { coupon: opts.coupon } : {}),
       ...(opts.reward ? { reward: opts.reward } : {}),
       ...(discounts.length ? { discounts } : {}),
+      ...(charges.length ? { charges } : {}),
     };
     const at = claim.at;
     const list = orderStore.get().filter((o) => ids.includes(o.id));
@@ -633,7 +635,7 @@ export const orderActions = {
     const claim = list[0]?.payClaim;
     if (!claim) return [];
     const who = myName();
-    orderActions.pay(list.map((o) => o.id), claim.payments, claim.by, who, claim.discounts ?? discountsFrom(claim));
+    orderActions.pay(list.map((o) => o.id), claim.payments, claim.by, who, claim.discounts ?? discountsFrom(claim), claim.charges ?? []);
     logActivity("payment", `Confirmed ${where(list[0])} · ${paymentsText(claim.payments)} (marked by ${claim.by})`, list[0].outletId);
     return list;
   },
@@ -663,7 +665,7 @@ export const orderActions = {
     orderStore.set(
       orderStore.get().map((o) =>
         ids.includes(o.id) && o.status === "paid"
-          ? { ...o, status: o.kitchenStatus ?? "served", kitchenStatus: undefined, payments: undefined, payment: undefined, payClaim: undefined, confirmedBy: undefined, discounts: undefined, paymentLog: [...(o.paymentLog ?? []), { at, by: who, text: `Marked unpaid (was ${paymentsText(o.payments)})` }] }
+          ? { ...o, status: o.kitchenStatus ?? "served", kitchenStatus: undefined, payments: undefined, payment: undefined, payClaim: undefined, confirmedBy: undefined, discounts: undefined, charges: undefined, paymentLog: [...(o.paymentLog ?? []), { at, by: who, text: `Marked unpaid (was ${paymentsText(o.payments)})` }] }
           : o,
       ),
     );
@@ -672,7 +674,7 @@ export const orderActions = {
     return list;
   },
   /** Settle one or more orders (a party's bill) with one or more payments. */
-  pay(ids: string[], payments: Payment[], by: string, confirmedBy?: string, discounts: BillDiscount[] = []) {
+  pay(ids: string[], payments: Payment[], by: string, confirmedBy?: string, discounts: BillDiscount[] = [], charges: BillCharge[] = []) {
     const at = new Date().toISOString();
     // Save the bill on the guest's record (one entry per bill, not per order).
     const first = orderStore.get().find((o) => ids.includes(o.id) && o.guestPhone);
@@ -686,13 +688,15 @@ export const orderActions = {
     // the bill's discounts sit on its first order (so totals in reports count them once)
     const firstId = orderStore.get().find((o) => ids.includes(o.id))?.id;
     const off = discounts.filter((d) => d.amount > 0);
-    const offText = off.length ? ` · ${off.map((d) => `${d.label} −${rs(d.amount)}`).join(", ")}` : "";
+    const extra = charges.filter((c) => c.amount > 0);
+    const offText = (off.length ? ` · ${off.map((d) => `${d.label} −${rs(d.amount)}`).join(", ")}` : "") + (extra.length ? ` · ${extra.map((c) => `${c.label} +${rs(c.amount)}`).join(", ")}` : "");
     orderStore.set(
       orderStore.get().map((o) =>
         ids.includes(o.id)
           ? {
               ...o,
               discounts: o.id === firstId && off.length ? off : undefined,
+              charges: o.id === firstId && extra.length ? extra : undefined,
               status: "paid",
               // paid before the food was ready: it stays on the kitchen screen till it's ready and handed over
               kitchenStatus: o.status === "accepted" || o.status === "preparing" || o.status === "ready" ? o.status : o.kitchenStatus,

@@ -16,6 +16,7 @@ const englishReceipt = (r: ReceiptData): ReceiptData => ({
   label: english(r.label),
   lines: r.lines.map((l) => ({ ...l, name: english(l.name) })),
   discounts: r.discounts?.map((d) => ({ ...d, label: english(d.label) })),
+  charges: r.charges?.map((c) => ({ ...c, label: english(c.label) })),
   by: r.by ? english(r.by) : r.by,
   customer: r.customer ? english(r.customer) : r.customer,
 });
@@ -27,10 +28,12 @@ export interface ReceiptData {
   label: string; // "Table T4", "Takeaway"
   billNo?: number;
   lines: { name: string; qty: number; price: number }[];
-  totals: { subtotal: number; discount: number; cgst: number; sgst: number; roundOff: number; total: number };
+  totals: { subtotal: number; discount: number; charges?: number; taxable?: number; cgst: number; sgst: number; roundOff: number; total: number };
   payments: Payment[];
   /** each discount with its reason ("Coupon WELCOME26", "Stamp card · Free coffee"); else one "Discount" line */
   discounts?: { label: string; amount: number }[];
+  /** extra charges added on top of the items ("Cake cutting", "Seating charge (1h 30m)") */
+  charges?: { label: string; amount: number }[];
   by?: string; // who billed it
   customer?: string;
   when?: Date;
@@ -43,6 +46,10 @@ export const title = () => (gstRate() > 0 ? "TAX INVOICE" : "BILL");
 /** The discount lines of a bill: each with its reason when known. */
 export const offLines = (r: ReceiptData) =>
   r.discounts?.filter((d) => d.amount > 0).length ? r.discounts.filter((d) => d.amount > 0) : r.totals.discount ? [{ label: "Discount", amount: r.totals.discount }] : [];
+/** The extra-charge lines of a bill. */
+export const chargeLines = (r: ReceiptData) => (r.charges ?? []).filter((c) => c.amount > 0);
+/** "Taxable value" is shown when it differs from the item subtotal (a discount or an extra charge). */
+export const taxableOf = (r: ReceiptData) => Math.round((r.totals.subtotal - r.totals.discount + chargeLines(r).reduce((s, c) => s + c.amount, 0)) * 100) / 100;
 export const whenText = (d: Date) => `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
 
 /** File name for this bill when printed, saved as PDF or shared: "Chai_Point_Cafe_101". */
@@ -125,7 +132,8 @@ export function printReceipt(input: ReceiptData) {
     <table class=tot>
       <tr><td>Items: ${items}</td><td class=r>Subtotal</td><td class=r>${money(r.totals.subtotal)}</td></tr>
       ${offLines(r).map((d) => `<tr><td></td><td class=r>${esc(d.label)}</td><td class=r>-${money(d.amount)}</td></tr>`).join("")}
-      ${r.totals.discount ? `<tr><td></td><td class=r>Taxable value</td><td class=r>${money(r.totals.subtotal - r.totals.discount)}</td></tr>` : ""}
+      ${chargeLines(r).map((c) => `<tr><td></td><td class=r>${esc(c.label)}</td><td class=r>+${money(c.amount)}</td></tr>`).join("")}
+      ${r.totals.discount || chargeLines(r).length ? `<tr><td></td><td class=r>Taxable value</td><td class=r>${money(taxableOf(r))}</td></tr>` : ""}
       ${gstRate() > 0 ? `<tr><td></td><td class=r>CGST @ ${halfGstLabel()}</td><td class=r>${money(r.totals.cgst)}</td></tr><tr><td></td><td class=r>SGST @ ${halfGstLabel()}</td><td class=r>${money(r.totals.sgst)}</td></tr>` : ""}
       ${Math.abs(r.totals.roundOff) >= 0.01 ? `<tr><td></td><td class=r>Round off</td><td class=r>${money(r.totals.roundOff)}</td></tr>` : ""}
       <tr class=grand><td colspan=2>TOTAL</td><td class=r>₹${money(r.totals.total)}</td></tr>
@@ -166,6 +174,7 @@ export function receiptText(r: ReceiptData) {
     line,
     `Subtotal: ${inr(r.totals.subtotal, { decimals: true })}`,
     ...offLines(r).map((d) => `🎁 ${d.label}: −${inr(d.amount, { decimals: true })}`),
+    ...chargeLines(r).map((c) => `➕ ${c.label}: +${inr(c.amount, { decimals: true })}`),
     gstRate() > 0 ? `CGST ${halfGstLabel()}: ${inr(r.totals.cgst, { decimals: true })}` : "",
     gstRate() > 0 ? `SGST ${halfGstLabel()}: ${inr(r.totals.sgst, { decimals: true })}` : "",
     `*Total: ${inr(r.totals.total)}*`,
@@ -197,6 +206,7 @@ export function receiptPdfBlob(r: ReceiptData) {
     subtotal: r.totals.subtotal,
     discount: r.totals.discount,
     discounts: offLines(r),
+    charges: chargeLines(r),
     gstHalfLabel: halfGstLabel(),
     cgst: r.totals.cgst,
     sgst: r.totals.sgst,
